@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:controller="com.said.freelance.ui.ProjectDetailController">
+
+    <top>
+        <VBox styleClass="page-header">
+            <Label text="Projects" styleClass="page-title"/>
+            <Label text="Track active work, budgets, and client assignments." styleClass="page-subtitle"/>
+        </VBox>
+    </top>
+
+    <center>
+        <VBox styleClass="table-container" VBox.vgrow="ALWAYS">
+            <Label text="ALL PROJECTS" styleClass="table-heading"/>
+            <TableView fx:id="projectTable" VBox.vgrow="ALWAYS">
+                <columns>
+                    <TableColumn fx:id="projectNameColumn" text="Project Name" prefWidth="220"/>
+                    <TableColumn fx:id="clientNameColumn" text="Client" prefWidth="180"/>
+                    <TableColumn fx:id="budgetColumn" text="Budget ($)" prefWidth="140"/>
+                    <TableColumn fx:id="statusColumn" text="Status" prefWidth="140"/>
+                </columns>
+                <columnResizePolicy>
+                    <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+                </columnResizePolicy>
+            </TableView>
+        </VBox>
+    </center>
+
+    <bottom>
+        <VBox styleClass="form-panel">
+            <Label text="Add New Project" styleClass="form-section-title"/>
+            <HBox spacing="14" alignment="BOTTOM_LEFT" styleClass="form-row">
+                <VBox spacing="6" styleClass="field-group" HBox.hgrow="ALWAYS">
+                    <Label text="PROJECT NAME" styleClass="field-label"/>
+                    <TextField fx:id="projectNameField" promptText="Website Redesign"/>
+                </VBox>
+                <VBox spacing="6" styleClass="field-group" HBox.hgrow="ALWAYS">
+                    <Label text="CLIENT" styleClass="field-label"/>
+                    <ComboBox fx:id="clientField" promptText="Select client" maxWidth="Infinity"/>
+                </VBox>
+                <VBox spacing="6" styleClass="field-group" prefWidth="140">
+                    <Label text="BUDGET" styleClass="field-label"/>
+                    <TextField fx:id="budgetField" promptText="5000"/>
+                </VBox>
+            </HBox>
+            <HBox spacing="10" alignment="CENTER_RIGHT" styleClass="form-actions">
+                <Button text="Delete Selected" onAction="#handleDeleteProject" styleClass="btn-danger"/>
+                <Button text="Save Project" onAction="#handleAddProject" styleClass="accent"/>
+            </HBox>
+        </VBox>
+    </bottom>
+
+</BorderPane>

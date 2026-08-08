@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:controller="com.said.freelance.ui.HomeController">
+    <top>
+        <VBox styleClass="page-header">
+            <Label text="Business Overview" styleClass="page-title"/>
+            <Label fx:id="dateSubtitle" text="Your freelance metrics at a glance" styleClass="page-subtitle"/>
+        </VBox>
+    </top>
+    <center>
+        <VBox styleClass="home-content">
+            <HBox spacing="20" alignment="CENTER" styleClass="metrics-row">
+                <VBox spacing="12" styleClass="metric-card metric-card-projects" HBox.hgrow="ALWAYS">
+                    <HBox styleClass="metric-card-header" spacing="10" alignment="CENTER_LEFT">
+                        <Label text="P" styleClass="metric-icon metric-icon-projects"/>
+                        <Label text="Active Projects" styleClass="metric-label"/>
+                    </HBox>
+                    <Label fx:id="activeProjectsLabel" text="0" styleClass="metric-value"/>
+                </VBox>
+
+                <VBox spacing="12" styleClass="metric-card metric-card-hours" HBox.hgrow="ALWAYS">
+                    <HBox styleClass="metric-card-header" spacing="10" alignment="CENTER_LEFT">
+                        <Label text="H" styleClass="metric-icon metric-icon-hours"/>
+                        <Label text="Unbilled Hours" styleClass="metric-label"/>
+                    </HBox>
+                    <Label fx:id="unbilledHoursLabel" text="0.0" styleClass="metric-value"/>
+                </VBox>
+
+                <VBox spacing="12" styleClass="metric-card metric-card-revenue" HBox.hgrow="ALWAYS">
+                    <HBox styleClass="metric-card-header" spacing="10" alignment="CENTER_LEFT">
+                        <Label text="$" styleClass="metric-icon metric-icon-revenue"/>
+                        <Label text="Pending Revenue" styleClass="metric-label"/>
+                    </HBox>
+                    <Label fx:id="pendingRevenueLabel" text="$0.00" styleClass="metric-value"/>
+                </VBox>
+            </HBox>
+
+            <VBox styleClass="quick-tip">
+                <Label text="Quick start" styleClass="quick-tip-title"/>
+                <Label text="Add a client, create a project, log time, then auto-calculate and generate an invoice from the Invoices screen." styleClass="quick-tip-body" wrapText="true"/>
+            </VBox>
+        </VBox>
+    </center>
+</BorderPane>
