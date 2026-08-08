@@ -32,10 +32,12 @@
 
                 <VBox spacing="12" styleClass="metric-card metric-card-revenue" HBox.hgrow="ALWAYS">
                     <HBox styleClass="metric-card-header" spacing="10" alignment="CENTER_LEFT">
-                        <Label text="$" styleClass="metric-icon metric-icon-revenue"/>
+                        <!-- We must use \$ so FXML doesn't crash -->
+                        <Label text="\$" styleClass="metric-icon metric-icon-revenue"/>
                         <Label text="Pending Revenue" styleClass="metric-label"/>
                     </HBox>
-                    <Label fx:id="pendingRevenueLabel" text="$0.00" styleClass="metric-value"/>
+                    <!-- Escaped here as well -->
+                    <Label fx:id="pendingRevenueLabel" text="\$0.00" styleClass="metric-value"/>
                 </VBox>
             </HBox>
 

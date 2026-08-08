@@ -1,8 +1,10 @@
 package com.said.freelance.ui;
 
 import com.said.freelance.dao.DatabaseConnection;
+import com.said.freelance.model.Project;
 import com.said.freelance.model.TimeEntry;
 import com.said.freelance.util.UIUtils;
+import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
@@ -13,61 +15,62 @@ import java.time.LocalDate;
 
 public class TimeTrackerController {
     @FXML private TableView<TimeEntry> timeTable;
-    @FXML private TableColumn<TimeEntry, String> taskColumn, projectColumn, dateColumn;
+    @FXML private TableColumn<TimeEntry, String> taskColumn, dateColumn;
+    @FXML private TableColumn<TimeEntry, Integer> projectColumn;
     @FXML private TableColumn<TimeEntry, Double> hoursColumn;
     @FXML private TextField taskField, hoursField;
-    @FXML private ComboBox<String> projectField;
+    @FXML private ComboBox<Project> projectField;
 
-    @FXML public void initialize() {
+    @FXML 
+    public void initialize() {
         taskColumn.setCellValueFactory(new PropertyValueFactory<>("task"));
-        projectColumn.setCellValueFactory(new PropertyValueFactory<>("project"));
+        projectColumn.setCellValueFactory(new PropertyValueFactory<>("projectId"));
         hoursColumn.setCellValueFactory(new PropertyValueFactory<>("hours"));
         dateColumn.setCellValueFactory(new PropertyValueFactory<>("date"));
-        loadProjectNames();
-        loadData();
+        
+        new Thread(this::loadInitialDataBackground).start();
     }
 
-    private void loadProjectNames() {
-        ObservableList<String> names = FXCollections.observableArrayList();
-        try (Connection conn = DatabaseConnection.getConnection();
-             ResultSet rs = conn.createStatement().executeQuery(
-                     "SELECT project_name FROM projects WHERE status = 'Active' ORDER BY project_name")) {
-            while (rs.next()) {
-                names.add(rs.getString("project_name"));
-            }
-        } catch (Exception e) {
-            UIUtils.showDatabaseError("load project list", e);
-        }
-        projectField.setItems(names);
-    }
-
-    private void loadData() {
+    private void loadInitialDataBackground() {
+        ObservableList<Project> projects = FXCollections.observableArrayList();
         ObservableList<TimeEntry> entries = FXCollections.observableArrayList();
-        try (Connection conn = DatabaseConnection.getConnection();
-             ResultSet rs = conn.createStatement().executeQuery(
-                     "SELECT * FROM time_entries ORDER BY date DESC, id DESC")) {
-            while (rs.next()) {
-                entries.add(new TimeEntry(
+
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            try (ResultSet rs = conn.createStatement().executeQuery("SELECT * FROM projects WHERE status = 'Active' ORDER BY project_name")) {
+                while (rs.next()) {
+                    projects.add(new Project(rs.getInt("id"), rs.getString("project_name"), rs.getInt("client_id"), rs.getDouble("budget"), rs.getString("status")));
+                }
+            }
+            try (ResultSet rs = conn.createStatement().executeQuery("SELECT * FROM time_entries ORDER BY date DESC, id DESC")) {
+                while (rs.next()) {
+                    entries.add(new TimeEntry(
                         rs.getInt("id"),
                         rs.getString("task"),
-                        rs.getString("project"),
+                        rs.getInt("project_id"),
                         rs.getDouble("hours"),
                         rs.getString("date"),
-                        rs.getInt("billed") == 1));
+                        rs.getInt("billed") == 1
+                    ));
+                }
             }
+
+            Platform.runLater(() -> {
+                projectField.setItems(projects);
+                timeTable.setItems(entries);
+            });
         } catch (Exception e) {
-            UIUtils.showDatabaseError("load time entries", e);
+            Platform.runLater(() -> UIUtils.showDatabaseError("load time tracking space", e));
         }
-        timeTable.setItems(entries);
     }
 
-    @FXML private void handleLogTime() {
+    @FXML 
+    private void handleLogTime() {
         if (taskField.getText().isBlank()) {
             UIUtils.showError("Missing Input", "Task description is required.");
             return;
         }
-        String projectName = projectField.getValue();
-        if (projectName == null || projectName.isBlank()) {
+        Project selectedProject = projectField.getValue();
+        if (selectedProject == null) {
             UIUtils.showError("Missing Input", "Select a project from the list.");
             return;
         }
@@ -79,16 +82,17 @@ public class TimeTrackerController {
             }
             try (Connection conn = DatabaseConnection.getConnection();
                  PreparedStatement pstmt = conn.prepareStatement(
-                         "INSERT INTO time_entries (task, project, hours, date, billed) VALUES (?, ?, ?, ?, 0)")) {
+                     "INSERT INTO time_entries (task, project_id, hours, date, billed) VALUES (?, ?, ?, ?, 0)")) {
                 pstmt.setString(1, taskField.getText().trim());
-                pstmt.setString(2, projectName);
+                pstmt.setInt(2, selectedProject.getId());
                 pstmt.setDouble(3, hours);
                 pstmt.setString(4, LocalDate.now().toString());
                 pstmt.executeUpdate();
+                
                 taskField.clear();
                 projectField.getSelectionModel().clearSelection();
                 hoursField.clear();
-                loadData();
+                new Thread(this::loadInitialDataBackground).start();
             }
         } catch (NumberFormatException ignored) {
         } catch (Exception e) {
@@ -96,7 +100,8 @@ public class TimeTrackerController {
         }
     }
 
-    @FXML private void handleDeleteTimeEntry() {
+    @FXML 
+    private void handleDeleteTimeEntry() {
         TimeEntry selected = timeTable.getSelectionModel().getSelectedItem();
         if (selected == null) {
             UIUtils.showError("Delete Failed", "Select a time entry from the table first.");
@@ -110,7 +115,7 @@ public class TimeTrackerController {
              PreparedStatement delete = conn.prepareStatement("DELETE FROM time_entries WHERE id = ?")) {
             delete.setInt(1, selected.getId());
             delete.executeUpdate();
-            loadData();
+            new Thread(this::loadInitialDataBackground).start();
         } catch (Exception e) {
             UIUtils.showDatabaseError("delete time entry", e);
         }

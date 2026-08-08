@@ -2,26 +2,28 @@ package com.said.freelance.model;
 
 public class Invoice {
     private int id;
-    private String clientName;
-    private String status;
+    private int clientId;
     private double amount;
+    private String status;
+    private String dateCreated;
 
-    /** For a brand-new invoice that hasn't been saved yet. */
-    public Invoice(String clientName, double amount, String status) {
-        this(0, clientName, amount, status);
-    }
-
-    public Invoice(int id, String clientName, double amount, String status) {
+    public Invoice(int id, int clientId, double amount, String status, String dateCreated) {
         this.id = id;
-        this.clientName = clientName;
+        this.clientId = clientId;
         this.amount = amount;
         this.status = status;
+        this.dateCreated = dateCreated;
+    }
+
+    public Invoice(int clientId, double amount, String status, String dateCreated) {
+        this(0, clientId, amount, status, dateCreated);
     }
 
     public int getId() { return id; }
     public void setId(int id) { this.id = id; }
-    public String getClientName() { return clientName; }
+    public int getClientId() { return clientId; }
     public double getAmount() { return amount; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public String getDateCreated() { return dateCreated; }
 }

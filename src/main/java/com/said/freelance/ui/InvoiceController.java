@@ -6,8 +6,10 @@ import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 
 import com.said.freelance.dao.DatabaseConnection;
+import com.said.freelance.model.Client;
 import com.said.freelance.model.Invoice;
 import com.said.freelance.util.UIUtils;
+import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
@@ -21,87 +23,88 @@ import java.time.LocalDate;
 
 public class InvoiceController {
     @FXML private TableView<Invoice> invoiceTable;
-    @FXML private TableColumn<Invoice, Integer> invoiceIdColumn;
-    @FXML private TableColumn<Invoice, String> clientColumn, statusColumn;
+    @FXML private TableColumn<Invoice, Integer> invoiceIdColumn, clientColumn;
+    @FXML private TableColumn<Invoice, String> statusColumn;
     @FXML private TableColumn<Invoice, Double> amountColumn;
-    @FXML private ComboBox<String> invoiceClientField;
+    @FXML private ComboBox<Client> invoiceClientField;
     @FXML private TextField amountField, statusField;
 
-    @FXML public void initialize() {
+    @FXML 
+    public void initialize() {
         invoiceIdColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
-        clientColumn.setCellValueFactory(new PropertyValueFactory<>("clientName"));
+        clientColumn.setCellValueFactory(new PropertyValueFactory<>("clientId"));
         amountColumn.setCellValueFactory(new PropertyValueFactory<>("amount"));
         statusColumn.setCellValueFactory(new PropertyValueFactory<>("status"));
-        loadClientNames();
-        loadData();
+        
+        new Thread(this::loadInvoiceViewDataBackground).start();
     }
 
-    private void loadClientNames() {
-        ObservableList<String> names = FXCollections.observableArrayList();
-        try (Connection conn = DatabaseConnection.getConnection();
-             ResultSet rs = conn.createStatement().executeQuery("SELECT name FROM clients ORDER BY name")) {
-            while (rs.next()) {
-                names.add(rs.getString("name"));
-            }
-        } catch (Exception e) {
-            UIUtils.showDatabaseError("load client list", e);
-        }
-        invoiceClientField.setItems(names);
-    }
-
-    private void loadData() {
+    private void loadInvoiceViewDataBackground() {
+        ObservableList<Client> clients = FXCollections.observableArrayList();
         ObservableList<Invoice> invoices = FXCollections.observableArrayList();
-        try (Connection conn = DatabaseConnection.getConnection();
-             ResultSet rs = conn.createStatement().executeQuery("SELECT * FROM invoices ORDER BY id DESC")) {
-            while (rs.next()) {
-                invoices.add(new Invoice(
-                        rs.getInt("id"),
-                        rs.getString("client_name"),
-                        rs.getDouble("amount"),
-                        rs.getString("status")));
+
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            try (ResultSet rs = conn.createStatement().executeQuery("SELECT * FROM clients ORDER BY name")) {
+                while (rs.next()) {
+                    clients.add(new Client(rs.getInt("id"), rs.getString("name"), rs.getString("email"), rs.getString("company"), rs.getDouble("hourly_rate")));
+                }
             }
+            try (ResultSet rs = conn.createStatement().executeQuery("SELECT * FROM invoices ORDER BY id DESC")) {
+                while (rs.next()) {
+                    invoices.add(new Invoice(
+                        rs.getInt("id"),
+                        rs.getInt("client_id"),
+                        rs.getDouble("amount"),
+                        rs.getString("status"),
+                        rs.getString("date_created")
+                    ));
+                }
+            }
+
+            Platform.runLater(() -> {
+                invoiceClientField.setItems(clients);
+                invoiceTable.setItems(invoices);
+            });
         } catch (Exception e) {
-            UIUtils.showDatabaseError("load invoices", e);
+            Platform.runLater(() -> UIUtils.showDatabaseError("load invoices engine", e));
         }
-        invoiceTable.setItems(invoices);
     }
 
-    @FXML private void handleCalculateAmount() {
-        String clientName = invoiceClientField.getValue();
-        if (clientName == null || clientName.isBlank()) {
+    @FXML 
+    private void handleCalculateAmount() {
+        Client selectedClient = invoiceClientField.getValue();
+        if (selectedClient == null) {
             UIUtils.showError("Missing Input", "Select a client first.");
             return;
         }
         String query = "SELECT c.hourly_rate, COALESCE(SUM(t.hours), 0) AS total_hours " +
-                "FROM clients c " +
-                "JOIN projects p ON c.name = p.client_name " +
-                "JOIN time_entries t ON p.project_name = t.project " +
-                "WHERE c.name = ? AND (t.billed = 0 OR t.billed IS NULL)";
+                       "FROM clients c " +
+                       "JOIN projects p ON c.id = p.client_id " +
+                       "JOIN time_entries t ON p.id = t.project_id " +
+                       "WHERE c.id = ? AND (t.billed = 0 OR t.billed IS NULL)";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(query)) {
-            pstmt.setString(1, clientName);
+            pstmt.setInt(1, selectedClient.getId());
             ResultSet rs = pstmt.executeQuery();
             if (rs.next()) {
                 double rate = rs.getDouble("hourly_rate");
                 double hours = rs.getDouble("total_hours");
                 if (hours == 0) {
-                    UIUtils.showError("No Billable Hours",
-                            "This client has no unbilled time entries linked to their projects.");
+                    UIUtils.showError("No Billable Hours", "This client has no unbilled time entries linked to their projects.");
                     amountField.clear();
                     return;
                 }
                 amountField.setText(String.format("%.2f", rate * hours));
-            } else {
-                UIUtils.showError("Client Not Found", "Could not find billing data for this client.");
             }
         } catch (Exception e) {
             UIUtils.showDatabaseError("calculate invoice amount", e);
         }
     }
 
-    @FXML private void handleCreateInvoice() {
-        String clientName = invoiceClientField.getValue();
-        if (clientName == null || clientName.isBlank() || amountField.getText().isBlank()) {
+    @FXML 
+    private void handleCreateInvoice() {
+        Client selectedClient = invoiceClientField.getValue();
+        if (selectedClient == null || amountField.getText().isBlank()) {
             UIUtils.showError("Missing Input", "Select a client and enter an amount.");
             return;
         }
@@ -116,33 +119,34 @@ public class InvoiceController {
             try (Connection conn = DatabaseConnection.getConnection()) {
                 conn.setAutoCommit(false);
                 try (PreparedStatement insert = conn.prepareStatement(
-                        "INSERT INTO invoices (client_name, amount, status) VALUES (?, ?, ?)")) {
-                    insert.setString(1, clientName);
+                    "INSERT INTO invoices (client_id, amount, status, date_created) VALUES (?, ?, ?, ?)")) {
+                    insert.setInt(1, selectedClient.getId());
                     insert.setDouble(2, amount);
                     insert.setString(3, status);
+                    insert.setString(4, LocalDate.now().toString());
                     insert.executeUpdate();
                 }
                 try (PreparedStatement markBilled = conn.prepareStatement(
-                        "UPDATE time_entries SET billed = 1 " +
-                        "WHERE (billed = 0 OR billed IS NULL) AND project IN " +
-                        "(SELECT project_name FROM projects WHERE client_name = ?)")) {
-                    markBilled.setString(1, clientName);
+                    "UPDATE time_entries SET billed = 1 WHERE (billed = 0 OR billed IS NULL) AND project_id IN " +
+                    "(SELECT id FROM projects WHERE client_id = ?)")) {
+                    markBilled.setInt(1, selectedClient.getId());
                     markBilled.executeUpdate();
                 }
                 conn.commit();
             }
 
-            invoiceClientField.getSelectionModel().clearSelection();
             amountField.clear();
             statusField.clear();
-            loadData();
+            invoiceClientField.getSelectionModel().clearSelection();
+            new Thread(this::loadInvoiceViewDataBackground).start();
         } catch (NumberFormatException ignored) {
         } catch (Exception e) {
             UIUtils.showDatabaseError("create invoice", e);
         }
     }
 
-    @FXML private void handleDeleteInvoice() {
+    @FXML 
+    private void handleDeleteInvoice() {
         Invoice selected = invoiceTable.getSelectionModel().getSelectedItem();
         if (selected == null) {
             UIUtils.showError("Delete Failed", "Select an invoice from the table first.");
@@ -152,13 +156,14 @@ public class InvoiceController {
              PreparedStatement delete = conn.prepareStatement("DELETE FROM invoices WHERE id = ?")) {
             delete.setInt(1, selected.getId());
             delete.executeUpdate();
-            loadData();
+            new Thread(this::loadInvoiceViewDataBackground).start();
         } catch (Exception e) {
             UIUtils.showDatabaseError("delete invoice", e);
         }
     }
 
-    @FXML private void handleExportPDF() {
+    @FXML 
+    private void handleExportPDF() {
         Invoice selected = invoiceTable.getSelectionModel().getSelectedItem();
         if (selected == null) {
             UIUtils.showError("Export Failed", "Please select an invoice from the table first.");
@@ -173,7 +178,6 @@ public class InvoiceController {
 
             try (PDPageContentStream contentStream = new PDPageContentStream(document, page)) {
                 contentStream.beginText();
-
                 contentStream.setFont(PDType1Font.HELVETICA_BOLD, 24);
                 contentStream.setNonStrokingColor(new Color(127, 0, 2));
                 contentStream.newLineAtOffset(50, 700);
@@ -189,7 +193,7 @@ public class InvoiceController {
                 contentStream.setFont(PDType1Font.HELVETICA_BOLD, 14);
                 contentStream.setNonStrokingColor(Color.BLACK);
                 contentStream.newLineAtOffset(0, -40);
-                contentStream.showText("Billed To: " + selected.getClientName());
+                contentStream.showText("Billed To Client ID: " + selected.getClientId());
 
                 contentStream.setFont(PDType1Font.HELVETICA_BOLD, 18);
                 contentStream.setNonStrokingColor(new Color(127, 0, 2));
@@ -200,18 +204,17 @@ public class InvoiceController {
                 contentStream.setNonStrokingColor(new Color(50, 50, 50));
                 contentStream.newLineAtOffset(0, -25);
                 contentStream.showText("Status: " + selected.getStatus());
-
                 contentStream.endText();
             }
 
             document.save(new File(desktopPath));
-
-            Alert success = new Alert(Alert.AlertType.INFORMATION);
-            success.setTitle("Export Complete");
-            success.setHeaderText(null);
-            success.setContentText("Invoice successfully exported to Desktop.");
-            success.show();
-
+            Platform.runLater(() -> {
+                Alert success = new Alert(Alert.AlertType.INFORMATION);
+                success.setTitle("Export Complete");
+                success.setHeaderText(null);
+                success.setContentText("Invoice successfully exported to Desktop.");
+                success.show();
+            });
         } catch (Exception e) {
             UIUtils.showError("Export Error", "Failed to generate PDF: " + e.getMessage());
         }

@@ -7,18 +7,16 @@ public class Client {
     private String company;
     private double hourlyRate;
 
-    /** For a brand-new client that hasn't been saved yet — the database assigns the id on insert. */
-    public Client(String name, String email, String company, double hourlyRate) {
-        this(0, name, email, company, hourlyRate);
-    }
-
-    /** For a client loaded back out of the database, id included. */
     public Client(int id, String name, String email, String company, double hourlyRate) {
         this.id = id;
         this.name = name;
         this.email = email;
         this.company = company;
         this.hourlyRate = hourlyRate;
+    }
+
+    public Client(String name, String email, String company, double hourlyRate) {
+        this(0, name, email, company, hourlyRate);
     }
 
     public int getId() { return id; }

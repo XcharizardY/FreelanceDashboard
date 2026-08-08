@@ -3,30 +3,28 @@ package com.said.freelance.model;
 public class TimeEntry {
     private int id;
     private String task;
-    private String project;
+    private int projectId;
     private double hours;
     private String date;
     private boolean billed;
 
-    /** For a brand-new entry that hasn't been saved yet. */
-    public TimeEntry(String task, String project, double hours, String date) {
-        this(0, task, project, hours, date, false);
-    }
-
-    /** For an entry loaded back out of the database, id included. */
-    public TimeEntry(int id, String task, String project, double hours, String date, boolean billed) {
+    public TimeEntry(int id, String task, int projectId, double hours, String date, boolean billed) {
         this.id = id;
         this.task = task;
-        this.project = project;
+        this.projectId = projectId;
         this.hours = hours;
         this.date = date;
         this.billed = billed;
     }
 
+    public TimeEntry(String task, int projectId, double hours, String date) {
+        this(0, task, projectId, hours, date, false);
+    }
+
     public int getId() { return id; }
     public void setId(int id) { this.id = id; }
     public String getTask() { return task; }
-    public String getProject() { return project; }
+    public int getProjectId() { return projectId; }
     public double getHours() { return hours; }
     public String getDate() { return date; }
     public boolean isBilled() { return billed; }

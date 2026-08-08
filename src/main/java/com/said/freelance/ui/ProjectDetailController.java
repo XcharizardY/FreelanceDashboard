@@ -1,8 +1,10 @@
 package com.said.freelance.ui;
 
 import com.said.freelance.dao.DatabaseConnection;
+import com.said.freelance.model.Client;
 import com.said.freelance.model.Project;
 import com.said.freelance.util.UIUtils;
+import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
@@ -12,106 +14,94 @@ import java.sql.*;
 
 public class ProjectDetailController {
     @FXML private TableView<Project> projectTable;
-    @FXML private TableColumn<Project, String> projectNameColumn, clientNameColumn, statusColumn;
+    @FXML private TableColumn<Project, String> projectNameColumn, statusColumn;
+    @FXML private TableColumn<Project, Integer> clientNameColumn;
     @FXML private TableColumn<Project, Double> budgetColumn;
     @FXML private TextField projectNameField, budgetField;
-    @FXML private ComboBox<String> clientField;
+    @FXML private ComboBox<Client> clientField;
 
-    @FXML public void initialize() {
+    @FXML
+    public void initialize() {
         projectNameColumn.setCellValueFactory(new PropertyValueFactory<>("projectName"));
-        clientNameColumn.setCellValueFactory(new PropertyValueFactory<>("clientName"));
+        clientNameColumn.setCellValueFactory(new PropertyValueFactory<>("clientId"));
         budgetColumn.setCellValueFactory(new PropertyValueFactory<>("budget"));
         statusColumn.setCellValueFactory(new PropertyValueFactory<>("status"));
-        loadClientNames();
-        loadData();
+        
+        new Thread(this::loadAllFieldsBackground).start();
     }
 
-    private void loadClientNames() {
-        ObservableList<String> names = FXCollections.observableArrayList();
-        try (Connection conn = DatabaseConnection.getConnection();
-             ResultSet rs = conn.createStatement().executeQuery("SELECT name FROM clients ORDER BY name")) {
-            while (rs.next()) {
-                names.add(rs.getString("name"));
-            }
-        } catch (Exception e) {
-            UIUtils.showDatabaseError("load client list", e);
-        }
-        clientField.setItems(names);
-    }
-
-    private void loadData() {
+    private void loadAllFieldsBackground() {
+        ObservableList<Client> clients = FXCollections.observableArrayList();
         ObservableList<Project> projects = FXCollections.observableArrayList();
-        try (Connection conn = DatabaseConnection.getConnection();
-             ResultSet rs = conn.createStatement().executeQuery("SELECT * FROM projects ORDER BY project_name")) {
-            while (rs.next()) {
-                projects.add(new Project(
-                        rs.getInt("id"),
-                        rs.getString("project_name"),
-                        rs.getString("client_name"),
-                        rs.getDouble("budget"),
-                        rs.getString("status")));
+
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            try (ResultSet rs = conn.createStatement().executeQuery("SELECT * FROM clients ORDER BY name")) {
+                while (rs.next()) {
+                    clients.add(new Client(rs.getInt("id"), rs.getString("name"), rs.getString("email"), rs.getString("company"), rs.getDouble("hourly_rate")));
+                }
             }
+            try (ResultSet rs = conn.createStatement().executeQuery("SELECT * FROM projects ORDER BY project_name")) {
+                while (rs.next()) {
+                    projects.add(new Project(rs.getInt("id"), rs.getString("project_name"), rs.getInt("client_id"), rs.getDouble("budget"), rs.getString("status")));
+                }
+            }
+
+            Platform.runLater(() -> {
+                clientField.setItems(clients);
+                projectTable.setItems(projects);
+            });
         } catch (Exception e) {
-            UIUtils.showDatabaseError("load projects", e);
+            Platform.runLater(() -> UIUtils.showDatabaseError("sync project data views", e));
         }
-        projectTable.setItems(projects);
     }
 
-    @FXML private void handleAddProject() {
+    @FXML
+    private void handleAddProject() {
         if (projectNameField.getText().isBlank()) {
             UIUtils.showError("Missing Input", "Project name is required.");
             return;
         }
-        String clientName = clientField.getValue();
-        if (clientName == null || clientName.isBlank()) {
-            UIUtils.showError("Missing Input", "Select a client from the list.");
+        Client activeClient = clientField.getValue();
+        if (activeClient == null) {
+            UIUtils.showError("Missing Input", "Select a client target record.");
             return;
         }
+
         try {
             double budget = UIUtils.parseSafeDouble(budgetField.getText(), "Budget");
             try (Connection conn = DatabaseConnection.getConnection();
-                 PreparedStatement pstmt = conn.prepareStatement(
-                         "INSERT INTO projects (project_name, client_name, budget, status) VALUES (?, ?, ?, ?)")) {
+                 PreparedStatement pstmt = conn.prepareStatement("INSERT INTO projects (project_name, client_id, budget, status) VALUES (?, ?, ?, ?)")) {
                 pstmt.setString(1, projectNameField.getText().trim());
-                pstmt.setString(2, clientName);
+                pstmt.setInt(2, activeClient.getId());
                 pstmt.setDouble(3, budget);
                 pstmt.setString(4, "Active");
                 pstmt.executeUpdate();
+                
                 projectNameField.clear();
-                clientField.getSelectionModel().clearSelection();
                 budgetField.clear();
-                loadData();
+                clientField.getSelectionModel().clearSelection();
+                new Thread(this::loadAllFieldsBackground).start();
             }
-        } catch (NumberFormatException ignored) {
         } catch (Exception e) {
-            UIUtils.showDatabaseError("save project", e);
+            UIUtils.showDatabaseError("append project logging entries", e);
         }
     }
 
-    @FXML private void handleDeleteProject() {
+    @FXML
+    private void handleDeleteProject() {
         Project selected = projectTable.getSelectionModel().getSelectedItem();
         if (selected == null) {
-            UIUtils.showError("Delete Failed", "Select a project from the table first.");
+            UIUtils.showError("Selection missing", "Please specify target model execution path.");
             return;
         }
+
         try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement check = conn.prepareStatement(
-                     "SELECT COUNT(*) AS total FROM time_entries WHERE project = ?")) {
-            check.setString(1, selected.getProjectName());
-            ResultSet rs = check.executeQuery();
-            if (rs.next() && rs.getInt("total") > 0) {
-                UIUtils.showError("Delete Blocked",
-                        "This project has logged time entries. Delete those entries first.");
-                return;
-            }
-            try (PreparedStatement delete = conn.prepareStatement("DELETE FROM projects WHERE id = ?")) {
-                delete.setInt(1, selected.getId());
-                delete.executeUpdate();
-                loadClientNames();
-                loadData();
-            }
+             PreparedStatement delete = conn.prepareStatement("DELETE FROM projects WHERE id = ?")) {
+            delete.setInt(1, selected.getId());
+            delete.executeUpdate();
+            new Thread(this::loadAllFieldsBackground).start();
         } catch (Exception e) {
-            UIUtils.showDatabaseError("delete project", e);
+            UIUtils.showDatabaseError("clean database rows safely", e);
         }
     }
 }
