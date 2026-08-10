@@ -422,3 +422,59 @@
     -fx-background-color: #E11D48;
     -fx-text-fill: white;
 }
+
+/* ==========================================================================
+   Milestone 3: Semantic Status Badges & Chart Nodes
+   ========================================================================== */
+
+/* Table Status Styling Row Factories */
+.status-cell-draft {
+    -fx-text-fill: -color-fg-muted;
+    -fx-font-weight: bold;
+}
+.status-cell-sent {
+    -fx-text-fill: #2563EB;
+    -fx-font-weight: bold;
+}
+.status-cell-paid {
+    -fx-text-fill: #16A34A;
+    -fx-font-weight: bold;
+}
+.status-cell-overdue {
+    -fx-text-fill: #E11D48;
+    -fx-font-weight: bold;
+}
+.status-cell-cancelled {
+    -fx-text-fill: -color-fg-subtle;
+    -fx-font-style: italic;
+}
+
+/* Operational Chart Node Overrides */
+.chart {
+    -fx-padding: 10px;
+}
+.chart-plot-background {
+    -fx-background-color: transparent;
+}
+.chart-vertical-grid-lines,
+.chart-horizontal-grid-lines {
+    -fx-stroke: -color-border-subtle;
+    -fx-stroke-dash-array: 3px, 3px;
+}
+.chart-alternative-row-fill {
+    -fx-fill: transparent;
+}
+.axis {
+    -fx-tick-label-fill: -color-fg-muted;
+    -fx-font-size: 11px;
+}
+.axis-label {
+    -fx-text-fill: -color-fg-default;
+    -fx-font-weight: bold;
+}
+
+/* Chart Series Colors mapped safely to AtlantaFX Palette */
+.default-color0.chart-bar {
+    -fx-bar-fill: linear-gradient(to top, #7F0002, rgba(127, 0, 2, 0.6));
+    -fx-background-radius: 4 4 0 0;
+}

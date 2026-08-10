@@ -6,19 +6,19 @@ public class TimeEntry {
     private int projectId;
     private double hours;
     private String date;
+    private String notes;
+    private boolean isBillable;
     private boolean billed;
 
-    public TimeEntry(int id, String task, int projectId, double hours, String date, boolean billed) {
+    public TimeEntry(int id, String task, int projectId, double hours, String date, String notes, boolean isBillable, boolean billed) {
         this.id = id;
         this.task = task;
         this.projectId = projectId;
         this.hours = hours;
         this.date = date;
+        this.notes = notes;
+        this.isBillable = isBillable;
         this.billed = billed;
-    }
-
-    public TimeEntry(String task, int projectId, double hours, String date) {
-        this(0, task, projectId, hours, date, false);
     }
 
     public int getId() { return id; }
@@ -27,5 +27,7 @@ public class TimeEntry {
     public int getProjectId() { return projectId; }
     public double getHours() { return hours; }
     public String getDate() { return date; }
+    public String getNotes() { return notes; }
+    public boolean isBillable() { return isBillable; }
     public boolean isBilled() { return billed; }
 }

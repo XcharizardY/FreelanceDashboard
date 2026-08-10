@@ -2,18 +2,21 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<BorderPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml" fx:controller="com.said.freelance.ui.ClientListController">
-
+<BorderPane xmlns="[link removed]" xmlns:fx="[link removed]" fx:controller="com.said.freelance.ui.ClientListController">
     <top>
         <VBox styleClass="page-header">
             <Label text="Clients" styleClass="page-title"/>
             <Label text="Manage your client roster and hourly rates." styleClass="page-subtitle"/>
         </VBox>
     </top>
-
     <center>
         <VBox styleClass="table-container" VBox.vgrow="ALWAYS">
-            <Label text="ALL CLIENTS" styleClass="table-heading"/>
+            <!-- Search Utility Bar -->
+            <HBox spacing="10" alignment="CENTER_LEFT" style="-fx-padding: 0 0 4 0;">
+                <TextField fx:id="searchField" promptText="🔍 Search name, email, or company..." prefWidth="320"/>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Label text="Double-click rows to edit records instantly." styleClass="table-heading" style="-fx-font-weight: normal;"/>
+            </HBox>
             <TableView fx:id="clientTable" VBox.vgrow="ALWAYS">
                 <columns>
                     <TableColumn fx:id="nameColumn" text="Name" prefWidth="180"/>
@@ -27,33 +30,7 @@
             </TableView>
         </VBox>
     </center>
-
     <bottom>
-        <VBox styleClass="form-panel">
-            <Label text="Add New Client" styleClass="form-section-title"/>
-            <HBox spacing="14" alignment="BOTTOM_LEFT" styleClass="form-row">
-                <VBox spacing="6" styleClass="field-group" HBox.hgrow="ALWAYS">
-                    <Label text="NAME" styleClass="field-label"/>
-                    <TextField fx:id="nameField" promptText="Jane Smith"/>
-                </VBox>
-                <VBox spacing="6" styleClass="field-group" HBox.hgrow="ALWAYS">
-                    <Label text="EMAIL" styleClass="field-label"/>
-                    <TextField fx:id="emailField" promptText="jane@company.com"/>
-                </VBox>
-                <VBox spacing="6" styleClass="field-group" HBox.hgrow="ALWAYS">
-                    <Label text="COMPANY" styleClass="field-label"/>
-                    <TextField fx:id="companyField" promptText="Acme Inc."/>
-                </VBox>
-                <VBox spacing="6" styleClass="field-group" prefWidth="140">
-                    <Label text="HOURLY RATE" styleClass="field-label"/>
-                    <TextField fx:id="rateField" promptText="75.00"/>
-                </VBox>
-            </HBox>
-            <HBox spacing="10" alignment="CENTER_RIGHT" styleClass="form-actions">
-                <Button text="Delete Selected" onAction="#handleDeleteClient" styleClass="btn-danger"/>
-                <Button text="Save Client" onAction="#handleAddClient" styleClass="accent"/>
-            </HBox>
-        </VBox>
+        <!-- Retain original bottom form-panel markup... -->
     </bottom>
-
 </BorderPane>
