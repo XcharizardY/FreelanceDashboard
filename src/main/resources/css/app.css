@@ -2,9 +2,20 @@
    Brand & AtlantaFX overrides
    ========================================================================== */
 .root {
+    /* Brand Colors */
     -color-accent-emphasis: #7F0002;
     -color-accent-fg: #FFFFFF;
     -color-accent-subtle: rgba(127, 0, 2, 0.14);
+    
+    /* Semantic Colors for Metrics & Status */
+    -color-info-fg: #2563EB;
+    -color-info-bg: rgba(37, 99, 235, 0.14);
+    -color-success-fg: #16A34A;
+    -color-success-bg: rgba(22, 163, 74, 0.14);
+    -color-danger-fg: #E11D48;
+    -color-danger-bg: rgba(225, 29, 72, 0.12);
+    -color-danger-border: rgba(225, 29, 72, 0.35);
+
     -fx-font-family: "Segoe UI", "Inter", "System UI", sans-serif;
 }
 
@@ -276,11 +287,11 @@
 
 .btn-danger {
     -fx-background-color: transparent;
-    -fx-text-fill: #E11D48;
+    -fx-text-fill: -color-danger-fg;
     -fx-font-size: 13px;
     -fx-font-weight: 600;
     -fx-background-radius: 8;
-    -fx-border-color: rgba(225, 29, 72, 0.35);
+    -fx-border-color: -color-danger-border;
     -fx-border-width: 1;
     -fx-border-radius: 8;
     -fx-padding: 9 16 9 16;
@@ -288,8 +299,8 @@
 }
 
 .btn-danger:hover {
-    -fx-background-color: rgba(225, 29, 72, 0.12);
-    -fx-border-color: #E11D48;
+    -fx-background-color: -color-danger-bg;
+    -fx-border-color: -color-danger-fg;
 }
 
 /* ==========================================================================
@@ -338,18 +349,18 @@
 }
 
 .metric-icon-projects {
-    -fx-background-color: rgba(127, 0, 2, 0.15);
-    -fx-text-fill: #7F0002;
+    -fx-background-color: -color-accent-subtle;
+    -fx-text-fill: -color-accent-emphasis;
 }
 
 .metric-icon-hours {
-    -fx-background-color: rgba(37, 99, 235, 0.14);
-    -fx-text-fill: #2563EB;
+    -fx-background-color: -color-info-bg;
+    -fx-text-fill: -color-info-fg;
 }
 
 .metric-icon-revenue {
-    -fx-background-color: rgba(22, 163, 74, 0.14);
-    -fx-text-fill: #16A34A;
+    -fx-background-color: -color-success-bg;
+    -fx-text-fill: -color-success-fg;
 }
 
 .metric-label {
@@ -366,15 +377,15 @@
 }
 
 .metric-card-projects .metric-value {
-    -fx-text-fill: #7F0002;
+    -fx-text-fill: -color-accent-emphasis;
 }
 
 .metric-card-hours .metric-value {
-    -fx-text-fill: #2563EB;
+    -fx-text-fill: -color-info-fg;
 }
 
 .metric-card-revenue .metric-value {
-    -fx-text-fill: #16A34A;
+    -fx-text-fill: -color-success-fg;
 }
 
 .quick-tip {
@@ -419,8 +430,8 @@
 }
 
 .window-btn-close:hover {
-    -fx-background-color: #E11D48;
-    -fx-text-fill: white;
+    -fx-background-color: -color-danger-fg;
+    -fx-text-fill: -color-accent-fg;
 }
 
 /* ==========================================================================
@@ -433,15 +444,15 @@
     -fx-font-weight: bold;
 }
 .status-cell-sent {
-    -fx-text-fill: #2563EB;
+    -fx-text-fill: -color-info-fg;
     -fx-font-weight: bold;
 }
 .status-cell-paid {
-    -fx-text-fill: #16A34A;
+    -fx-text-fill: -color-success-fg;
     -fx-font-weight: bold;
 }
 .status-cell-overdue {
-    -fx-text-fill: #E11D48;
+    -fx-text-fill: -color-danger-fg;
     -fx-font-weight: bold;
 }
 .status-cell-cancelled {
@@ -475,6 +486,6 @@
 
 /* Chart Series Colors mapped safely to AtlantaFX Palette */
 .default-color0.chart-bar {
-    -fx-bar-fill: linear-gradient(to top, #7F0002, rgba(127, 0, 2, 0.6));
+    -fx-bar-fill: linear-gradient(to top, -color-accent-emphasis, -color-accent-subtle);
     -fx-background-radius: 4 4 0 0;
 }
