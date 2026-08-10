@@ -21,7 +21,7 @@
         <HBox spacing="20.0">
             <VBox styleClass="metric-card" HBox.hgrow="ALWAYS" spacing="8.0">
                 <Label text="MONTHLY REVENUE" styleClass="metric-label"/>
-                <Label fx:id="revenueLabel" text="$0.00" styleClass="metric-value"/>
+                <Label fx:id="revenueLabel" text="0.00" styleClass="metric-value"/>
             </VBox>
 
             <VBox styleClass="metric-card" HBox.hgrow="ALWAYS" spacing="8.0">

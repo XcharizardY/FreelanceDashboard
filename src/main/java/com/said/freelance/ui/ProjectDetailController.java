@@ -12,6 +12,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Optional;
 
 public class ProjectDetailController {
 
@@ -141,7 +142,7 @@ public class ProjectDetailController {
         Client selectedClient = clientComboBox.getValue();
 
         if (name == null || name.isEmpty() || selectedClient == null) {
-            System.err.println("Validation Error: Name and Client are required.");
+            showError("Validation Error", "Project name and client are required.");
             return;
         }
 
@@ -185,19 +186,32 @@ public class ProjectDetailController {
     @FXML
     private void handleDelete(ActionEvent event) {
         if (currentProject == null) return;
-        
+
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
+            "Delete project \"" + currentProject.getName() + "\"?", ButtonType.YES, ButtonType.NO);
+        Optional<ButtonType> result = confirm.showAndWait();
+        if (result.isEmpty() || result.get() != ButtonType.YES) return;
+
         String query = "DELETE FROM projects WHERE id = ?";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(query)) {
-            
+
             pstmt.setInt(1, currentProject.getId());
             pstmt.executeUpdate();
-            
-            handleNewProject(null); // Clear form
-            loadProjects(); // Refresh list
-            
+
+            handleNewProject(null);
+            loadProjects();
+
         } catch (SQLException e) {
-            e.printStackTrace();
+            showError("Could not delete project", e.getMessage());
         }
+    }
+
+    private void showError(String title, String message) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
     }
 }

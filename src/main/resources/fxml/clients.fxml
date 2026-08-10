@@ -12,7 +12,7 @@
     <!-- Table Area -->
     <VBox VBox.vgrow="ALWAYS" styleClass="table-container">
         <HBox alignment="CENTER_RIGHT" spacing="10" style="-fx-padding: 0 0 10 0;">
-            <Button text="+ New Client" styleClass="button, accent"/>
+            <Button text="+ New Client" onAction="#handleNewClient" styleClass="button, accent"/>
         </HBox>
         
         <TableView fx:id="clientTable" styleClass="table-view" VBox.vgrow="ALWAYS">

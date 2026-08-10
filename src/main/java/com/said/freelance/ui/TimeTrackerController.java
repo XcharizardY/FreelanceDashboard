@@ -132,7 +132,8 @@ public class TimeTrackerController {
         if (!isTracking) {
             // Validation
             if (projectComboBox.getValue() == null) {
-                System.err.println("Validation Error: Please select a project to track time against.");
+                Alert alert = new Alert(Alert.AlertType.WARNING, "Please select a project.", ButtonType.OK);
+                alert.showAndWait();
                 return;
             }
 

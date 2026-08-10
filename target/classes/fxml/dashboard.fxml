@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.scene.control.*?>
-<?import javafx.scene.image.*?>
 <?import javafx.scene.layout.*?>
 
 <AnchorPane prefHeight="720.0" prefWidth="1080.0" stylesheets="@../css/app.css" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.said.freelance.ui.DashboardController">
@@ -12,11 +11,7 @@
         <!-- SIDEBAR (Acts as the window drag handle) -->
         <VBox fx:id="sidebar" prefWidth="250.0" styleClass="sidebar">
             <HBox alignment="CENTER_LEFT" spacing="12.0" style="-fx-padding: 20 0 25 12;">
-                <ImageView fitHeight="32.0" fitWidth="32.0" pickOnBounds="true" preserveRatio="true">
-                    <image>
-                        <Image url="@../logo.png" />
-                    </image>
-                </ImageView>
+                <Label styleClass="logo-icon" text="F" />
                 <VBox alignment="CENTER_LEFT">
                     <Label styleClass="logo-text" text="Freelance OS" />
                     <Label styleClass="logo-subtext" text="Dashboard Edition" />

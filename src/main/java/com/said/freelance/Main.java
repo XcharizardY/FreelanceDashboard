@@ -1,6 +1,7 @@
 package com.said.freelance;
 
 import atlantafx.base.theme.PrimerDark;
+import com.said.freelance.dao.DatabaseConnection;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -13,7 +14,8 @@ public class Main extends Application {
     @Override
     public void start(Stage primaryStage) {
         try {
-            // Force AtlantaFX Dark Mode
+            DatabaseConnection.initialize();
+
             Application.setUserAgentStylesheet(new PrimerDark().getUserAgentStylesheet());
 
             Parent root = FXMLLoader.load(getClass().getResource("/fxml/dashboard.fxml"));

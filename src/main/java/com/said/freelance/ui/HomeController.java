@@ -49,7 +49,9 @@ public class HomeController {
         double totalHours = 0.0;
 
         try (Connection conn = DatabaseConnection.getConnection()) {
-            try (ResultSet rs = conn.createStatement().executeQuery("SELECT SUM(amount) FROM invoices WHERE status = 'Paid'")) {
+            try (ResultSet rs = conn.createStatement().executeQuery(
+                "SELECT SUM(amount) FROM invoices WHERE status = 'Paid' " +
+                "AND strftime('%Y-%m', issue_date) = strftime('%Y-%m', 'now')")) {
                 if (rs.next()) totalRevenue = rs.getDouble(1);
             }
             try (ResultSet rs = conn.createStatement().executeQuery("SELECT COUNT(id) FROM projects WHERE status = 'Active'")) {
