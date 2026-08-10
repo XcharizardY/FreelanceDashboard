@@ -1,42 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import javafx.geometry.Insets?>
-<?import javafx.scene.control.Button?>
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.control.ToggleButton?>
-<?import javafx.scene.control.ToggleGroup?>
-<?import javafx.scene.image.Image?>
-<?import javafx.scene.image.ImageView?>
-<?import javafx.scene.layout.BorderPane?>
-<?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.StackPane?>
-<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.image.*?>
+<?import javafx.scene.layout.*?>
 
-<BorderPane prefHeight="720.0" prefWidth="1080.0" stylesheets="@../css/app.css" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.said.freelance.ui.DashboardController">
-    
-    <!-- SIDEBAR NAVIGATION -->
-    <left>
-        <VBox prefWidth="260.0" styleClass="sidebar" BorderPane.alignment="CENTER">
-            
-            <!-- Brand / Logo Area -->
-            <VBox styleClass="title-bar-brand">
-                <padding>
-                    <Insets bottom="30.0" top="10.0" />
-                </padding>
-                <HBox alignment="CENTER_LEFT" spacing="12.0">
-                    <ImageView fitHeight="36.0" fitWidth="36.0" pickOnBounds="true" preserveRatio="true">
-                        <image>
-                            <Image url="@../logo.png" />
-                        </image>
-                    </ImageView>
-                    <VBox alignment="CENTER_LEFT">
-                        <Label styleClass="logo-text" text="Freelance OS" />
-                        <Label styleClass="logo-subtext" text="Dashboard Edition" />
-                    </VBox>
-                </HBox>
-            </VBox>
+<AnchorPane prefHeight="720.0" prefWidth="1080.0" stylesheets="@../css/app.css" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.said.freelance.ui.DashboardController">
 
-            <!-- Navigation Links -->
+    <!-- MAIN APP BODY (Sidebar + Content Area filling the whole window) -->
+    <HBox AnchorPane.topAnchor="0.0" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0">
+        
+        <!-- SIDEBAR (Acts as the window drag handle) -->
+        <VBox fx:id="sidebar" prefWidth="250.0" styleClass="sidebar">
+            <HBox alignment="CENTER_LEFT" spacing="12.0" style="-fx-padding: 20 0 25 12;">
+                <ImageView fitHeight="32.0" fitWidth="32.0" pickOnBounds="true" preserveRatio="true">
+                    <image>
+                        <Image url="@../logo.png" />
+                    </image>
+                </ImageView>
+                <VBox alignment="CENTER_LEFT">
+                    <Label styleClass="logo-text" text="Freelance OS" />
+                    <Label styleClass="logo-subtext" text="Dashboard Edition" />
+                </VBox>
+            </HBox>
+
             <VBox spacing="4.0" VBox.vgrow="ALWAYS">
                 <Label styleClass="sidebar-section-label" text="MAIN MENU" />
                 
@@ -51,17 +37,22 @@
                 <ToggleButton fx:id="btnInvoices" maxWidth="Infinity" styleClass="sidebar-btn" text="Invoices" toggleGroup="$navigationGroup" />
             </VBox>
 
-            <!-- Bottom Appearance Controls -->
             <VBox spacing="10.0">
                 <Label styleClass="sidebar-section-label" text="SYSTEM" />
                 <Button fx:id="btnThemeToggle" maxWidth="Infinity" styleClass="sidebar-btn, sidebar-btn-muted" text="Toggle Theme" />
             </VBox>
         </VBox>
-    </left>
 
-    <!-- DYNAMIC CONTENT AREA -->
-    <center>
-        <StackPane fx:id="contentArea" styleClass="content-area" BorderPane.alignment="CENTER" />
-    </center>
+        <!-- CONTENT AREA -->
+        <StackPane fx:id="contentArea" styleClass="content-area" HBox.hgrow="ALWAYS" />
+    </HBox>
 
-</BorderPane>
+    <!-- FLOATING PROFESSIONAL WINDOW CONTROLS -->
+    <HBox alignment="CENTER" spacing="2.0" styleClass="floating-controls-container" 
+          AnchorPane.topAnchor="12.0" AnchorPane.rightAnchor="16.0">
+        <Button fx:id="btnMinimize" styleClass="window-btn" text="—" />
+        <Button fx:id="btnMaximize" styleClass="window-btn" text="🗖" />
+        <Button fx:id="btnClose" styleClass="window-btn-close" text="✕" />
+    </HBox>
+
+</AnchorPane>

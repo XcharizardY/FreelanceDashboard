@@ -1,20 +1,26 @@
 package com.said.freelance;
 
+import atlantafx.base.theme.PrimerDark;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
+import javafx.stage.StageStyle;
 
 public class Main extends Application {
 
     @Override
     public void start(Stage primaryStage) {
         try {
-            // Load the global application shell
+            // Force AtlantaFX Dark Mode
+            Application.setUserAgentStylesheet(new PrimerDark().getUserAgentStylesheet());
+
             Parent root = FXMLLoader.load(getClass().getResource("/fxml/dashboard.fxml"));
-            
             Scene scene = new Scene(root, 1080, 720);
+            
+            // Remove the default Windows Title Bar
+            primaryStage.initStyle(StageStyle.UNDECORATED);
             
             primaryStage.setTitle("Freelance OS");
             primaryStage.setScene(scene);

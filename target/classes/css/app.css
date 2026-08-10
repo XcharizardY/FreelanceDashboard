@@ -1,44 +1,47 @@
 /* ==========================================================================
-   Brand & AtlantaFX overrides
+   High-End SaaS Dark Theme (Black, Gray, #7F0002 Red Accent)
    ========================================================================== */
 .root {
-    /* Brand Colors */
+    -color-bg-inset: #09090b;         /* Deepest Vercel Black */
+    -color-bg-default: #121215;       /* Card / Surface Background */
+    -color-bg-subtle: #1c1c21;        /* Hover / Active State */
+    
+    -color-fg-default: #fafafa;       /* Primary High-Contrast Text */
+    -color-fg-muted: #a1a1aa;         /* Secondary Muted Text */
+    -color-fg-subtle: #71717a;        /* Labels & Hints */
+    
+    -color-border-default: #27272a;   /* Subtle Borders */
+    
+    /* Brand Accent */
     -color-accent-emphasis: #7F0002;
     -color-accent-fg: #FFFFFF;
-    -color-accent-subtle: rgba(127, 0, 2, 0.14);
-    
-    /* Semantic Colors for Metrics & Status */
-    -color-info-fg: #2563EB;
-    -color-info-bg: rgba(37, 99, 235, 0.14);
-    -color-success-fg: #16A34A;
-    -color-success-bg: rgba(22, 163, 74, 0.14);
-    -color-danger-fg: #E11D48;
-    -color-danger-bg: rgba(225, 29, 72, 0.12);
-    -color-danger-border: rgba(225, 29, 72, 0.35);
+    -color-accent-subtle: rgba(127, 0, 2, 0.25);
 
-    -fx-font-family: "Segoe UI", "Inter", "System UI", sans-serif;
+    -fx-font-family: "Segoe UI", -apple-system, sans-serif;
+    -fx-background-color: -color-bg-inset;
 }
 
 /* ==========================================================================
-   Shell: title bar, sidebar, content area
+   Shell & Sidebar
    ========================================================================== */
 .custom-title-bar {
-    -fx-background-color: -color-bg-default;
-    -fx-padding: 12 18 12 18;
+    -fx-background-color: -color-bg-inset;
+    -fx-padding: 8 16;
     -fx-border-color: -color-border-default;
     -fx-border-width: 0 0 1 0;
 }
 
-.title-bar-brand {
-    -fx-spacing: 10;
-    -fx-alignment: center-left;
+.sidebar {
+    -fx-background-color: -color-bg-default;
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 0 1 0 0;
+    -fx-padding: 20 12;
 }
 
 .logo-text {
     -fx-text-fill: -color-fg-default;
     -fx-font-weight: bold;
-    -fx-font-size: 14px;
-    -fx-letter-spacing: 0.5px;
+    -fx-font-size: 15px;
 }
 
 .logo-subtext {
@@ -46,29 +49,19 @@
     -fx-font-size: 11px;
 }
 
-.sidebar {
-    -fx-background-color: -color-bg-default;
-    -fx-border-color: -color-border-default;
-    -fx-border-width: 0 1 0 0;
-    -fx-padding: 16 12 16 12;
-}
-
 .sidebar-section-label {
     -fx-text-fill: -color-fg-subtle;
     -fx-font-size: 10px;
     -fx-font-weight: bold;
-    -fx-letter-spacing: 1.2px;
-    -fx-padding: 0 0 6 12;
+    -fx-padding: 12 0 6 12;
+    -fx-letter-spacing: 0.5px;
 }
 
 .content-area {
     -fx-background-color: -color-bg-inset;
-    -fx-padding: 0;
 }
 
-/* ==========================================================================
-   Navigation
-   ========================================================================== */
+/* Navigation Buttons */
 .sidebar-btn {
     -fx-background-color: transparent;
     -fx-text-fill: -color-fg-muted;
@@ -76,11 +69,8 @@
     -fx-font-weight: 600;
     -fx-cursor: hand;
     -fx-alignment: center-left;
-    -fx-padding: 11 16 11 14;
-    -fx-background-radius: 8;
-    -fx-border-radius: 8;
-    -fx-border-color: transparent;
-    -fx-border-width: 0 0 0 3;
+    -fx-padding: 10 14;
+    -fx-background-radius: 6;
 }
 
 .sidebar-btn:hover {
@@ -88,36 +78,32 @@
     -fx-text-fill: -color-fg-default;
 }
 
-.sidebar-btn-active {
+.toggle-button.sidebar-btn:selected {
     -fx-background-color: -color-accent-subtle;
-    -fx-text-fill: -color-accent-emphasis;
-    -fx-border-color: -color-accent-emphasis;
+    -fx-text-fill: #ff6b6b;
+    -fx-font-weight: bold;
 }
 
 .sidebar-btn-muted {
     -fx-font-size: 12px;
-    -fx-font-weight: 500;
     -fx-text-fill: -color-fg-subtle;
 }
-
 .sidebar-btn-muted:hover {
     -fx-text-fill: -color-fg-default;
 }
 
 /* ==========================================================================
-   Page headers
+   Page Headers & Panels
    ========================================================================== */
 .page-header {
-    -fx-background-color: -color-bg-default;
-    -fx-border-color: -color-border-default;
-    -fx-border-width: 0 0 1 0;
-    -fx-padding: 22 28 18 28;
+    -fx-background-color: -color-bg-inset;
+    -fx-padding: 24 32 16 32;
     -fx-spacing: 4;
 }
 
 .page-title {
     -fx-text-fill: -color-fg-default;
-    -fx-font-size: 22px;
+    -fx-font-size: 24px;
     -fx-font-weight: bold;
 }
 
@@ -126,74 +112,94 @@
     -fx-font-size: 13px;
 }
 
+.form-panel {
+    -fx-background-color: -color-bg-default;
+    -fx-background-radius: 12;
+    -fx-border-color: -color-border-default;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-padding: 20 24;
+    -fx-spacing: 12;
+    -fx-margin: 0 32;
+}
+
+.form-section-title {
+    -fx-text-fill: -color-fg-default;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.field-label {
+    -fx-text-fill: -color-fg-muted;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.text-field, .combo-box {
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-background-color: -color-bg-inset;
+    -fx-text-fill: -color-fg-default;
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 1;
+    -fx-padding: 9 12;
+    -fx-font-size: 13px;
+}
+
+.text-field:focused, .combo-box:focused {
+    -fx-border-color: -color-accent-emphasis;
+}
+
 /* ==========================================================================
-   Content panels & tables
+   Tables
    ========================================================================== */
 .table-container {
-    -fx-padding: 20 28 12 28;
+    -fx-padding: 16 32 24 32;
     -fx-spacing: 10;
 }
 
 .table-heading {
     -fx-text-fill: -color-fg-muted;
-    -fx-font-size: 12px;
+    -fx-font-size: 11px;
     -fx-font-weight: bold;
-    -fx-letter-spacing: 0.3px;
 }
 
 .table-view {
     -fx-background-color: -color-bg-default;
-    -fx-background-radius: 10;
+    -fx-background-radius: 12;
     -fx-border-color: -color-border-default;
-    -fx-border-radius: 10;
+    -fx-border-radius: 12;
     -fx-border-width: 1;
     -fx-padding: 0;
 }
 
 .table-view .column-header-background {
     -fx-background-color: -color-bg-subtle;
-    -fx-background-radius: 10 10 0 0;
-    -fx-border-width: 0 0 1 0;
+    -fx-background-radius: 12 12 0 0;
     -fx-border-color: -color-border-default;
+    -fx-border-width: 0 0 1 0;
 }
 
-.table-view .column-header,
-.table-view .filler {
+.table-view .column-header {
     -fx-background-color: transparent;
-    -fx-border-width: 0;
-    -fx-size: 42px;
+    -fx-size: 40px;
 }
 
 .table-view .column-header .label {
+    -fx-text-fill: -color-fg-muted;
     -fx-font-weight: bold;
     -fx-font-size: 12px;
-    -fx-text-fill: -color-fg-muted;
-}
-
-.table-view .table-cell {
-    -fx-border-width: 0;
-    -fx-padding: 0 16 0 16;
-    -fx-alignment: center-left;
-    -fx-font-size: 13px;
 }
 
 .table-row-cell {
     -fx-background-color: transparent;
+    -fx-border-color: -color-border-default;
     -fx-border-width: 0 0 1 0;
-    -fx-border-color: -color-border-subtle;
-    -fx-cell-size: 46px;
+    -fx-cell-size: 44px;
 }
 
 .table-row-cell:hover {
     -fx-background-color: -color-bg-subtle;
-}
-
-.table-row-cell:selected {
-    -fx-background-color: -color-accent-subtle;
-}
-
-.table-row-cell:selected .text {
-    -fx-fill: -color-fg-default;
 }
 
 .table-row-cell:empty {
@@ -201,291 +207,55 @@
 }
 
 /* ==========================================================================
-   Forms
+   Window Controls (#7F0002 Accent)
    ========================================================================== */
-.form-panel {
-    -fx-background-color: -color-bg-default;
-    -fx-border-color: -color-border-default;
-    -fx-border-width: 1 0 0 0;
-    -fx-padding: 20 28 24 28;
-    -fx-spacing: 14;
-}
-
-.form-section-title {
-    -fx-text-fill: -color-fg-default;
-    -fx-font-size: 14px;
-    -fx-font-weight: bold;
-}
-
-.form-row {
-    -fx-spacing: 14;
-    -fx-alignment: bottom-left;
-}
-
-.field-group {
-    -fx-spacing: 6;
-}
-
-.field-label {
-    -fx-text-fill: -color-fg-muted;
-    -fx-font-size: 11px;
-    -fx-font-weight: bold;
-    -fx-letter-spacing: 0.4px;
-}
-
-.text-field,
-.combo-box {
+.floating-controls-container {
+    -fx-background-color: rgba(18, 18, 21, 0.9);
     -fx-background-radius: 8;
+    -fx-border-color: -color-border-default;
     -fx-border-radius: 8;
-    -fx-padding: 8 12 8 12;
-    -fx-font-size: 13px;
+    -fx-border-width: 1;
+    -fx-padding: 2;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.4), 12, 0, 0, 4);
 }
 
-.text-field:focused,
-.text-area:focused,
-.combo-box:focused,
-.date-picker:focused {
-    -fx-border-color: -color-accent-emphasis;
-    -fx-border-width: 1.5px;
-}
-
-.form-actions {
-    -fx-spacing: 10;
-    -fx-alignment: center-right;
-    -fx-padding: 4 0 0 0;
-}
-
-/* ==========================================================================
-   Buttons
-   ========================================================================== */
-.button.accent {
-    -fx-min-width: 130px;
-    -fx-font-weight: bold;
-    -fx-font-size: 13px;
-    -fx-background-radius: 8;
-    -fx-padding: 9 18 9 18;
-    -fx-cursor: hand;
-}
-
-.btn-secondary {
+.window-btn {
     -fx-background-color: transparent;
-    -fx-text-fill: -color-fg-default;
-    -fx-font-size: 13px;
-    -fx-font-weight: 600;
-    -fx-background-radius: 8;
-    -fx-border-color: -color-border-default;
-    -fx-border-width: 1;
-    -fx-border-radius: 8;
-    -fx-padding: 9 16 9 16;
-    -fx-cursor: hand;
-}
-
-.btn-secondary:hover {
-    -fx-background-color: -color-bg-subtle;
-    -fx-border-color: -color-fg-muted;
-}
-
-.btn-danger {
-    -fx-background-color: transparent;
-    -fx-text-fill: -color-danger-fg;
-    -fx-font-size: 13px;
-    -fx-font-weight: 600;
-    -fx-background-radius: 8;
-    -fx-border-color: -color-danger-border;
-    -fx-border-width: 1;
-    -fx-border-radius: 8;
-    -fx-padding: 9 16 9 16;
-    -fx-cursor: hand;
-}
-
-.btn-danger:hover {
-    -fx-background-color: -color-danger-bg;
-    -fx-border-color: -color-danger-fg;
-}
-
-/* ==========================================================================
-   Home dashboard metrics
-   ========================================================================== */
-.home-content {
-    -fx-padding: 28;
-    -fx-spacing: 24;
-}
-
-.metrics-row {
-    -fx-spacing: 20;
-    -fx-alignment: center;
-}
-
-.metric-card {
-    -fx-background-color: -color-bg-default;
-    -fx-padding: 24 28 24 28;
-    -fx-background-radius: 12;
-    -fx-border-radius: 12;
-    -fx-border-color: -color-border-default;
-    -fx-border-width: 1;
-    -fx-min-width: 200;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.06), 8, 0, 0, 2);
-}
-
-.metric-card:hover {
-    -fx-border-color: -color-accent-emphasis;
-    -fx-translate-y: -2;
-}
-
-.metric-card-header {
-    -fx-spacing: 10;
-    -fx-alignment: center-left;
-}
-
-.metric-icon {
-    -fx-min-width: 36;
-    -fx-min-height: 36;
-    -fx-max-width: 36;
-    -fx-max-height: 36;
-    -fx-background-radius: 10;
-    -fx-alignment: center;
-    -fx-font-size: 16px;
-    -fx-font-weight: bold;
-}
-
-.metric-icon-projects {
-    -fx-background-color: -color-accent-subtle;
-    -fx-text-fill: -color-accent-emphasis;
-}
-
-.metric-icon-hours {
-    -fx-background-color: -color-info-bg;
-    -fx-text-fill: -color-info-fg;
-}
-
-.metric-icon-revenue {
-    -fx-background-color: -color-success-bg;
-    -fx-text-fill: -color-success-fg;
-}
-
-.metric-label {
-    -fx-font-size: 13px;
-    -fx-text-fill: -color-fg-muted;
-    -fx-font-weight: 600;
-}
-
-.metric-value {
-    -fx-font-size: 36px;
-    -fx-font-weight: bold;
-    -fx-text-fill: -color-fg-default;
-    -fx-padding: 8 0 0 0;
-}
-
-.metric-card-projects .metric-value {
-    -fx-text-fill: -color-accent-emphasis;
-}
-
-.metric-card-hours .metric-value {
-    -fx-text-fill: -color-info-fg;
-}
-
-.metric-card-revenue .metric-value {
-    -fx-text-fill: -color-success-fg;
-}
-
-.quick-tip {
-    -fx-background-color: -color-bg-default;
-    -fx-background-radius: 10;
-    -fx-border-color: -color-border-default;
-    -fx-border-radius: 10;
-    -fx-border-width: 1;
-    -fx-padding: 16 20 16 20;
-    -fx-spacing: 6;
-}
-
-.quick-tip-title {
-    -fx-text-fill: -color-fg-default;
-    -fx-font-size: 13px;
-    -fx-font-weight: bold;
-}
-
-.quick-tip-body {
-    -fx-text-fill: -color-fg-muted;
-    -fx-font-size: 12px;
-    -fx-wrap-text: true;
-}
-
-/* ==========================================================================
-   Window controls
-   ========================================================================== */
-.window-btn,
-.window-btn-close {
-    -fx-background-color: transparent;
-    -fx-text-fill: -color-fg-muted;
+    -fx-text-fill: #7F0002;
     -fx-font-weight: bold;
     -fx-cursor: hand;
-    -fx-font-size: 13px;
     -fx-padding: 6 12;
     -fx-background-radius: 6;
+    -fx-font-size: 11px;
 }
-
 .window-btn:hover {
-    -fx-background-color: -color-bg-subtle;
-    -fx-text-fill: -color-fg-default;
+    -fx-background-color: rgba(127, 0, 2, 0.15);
+    -fx-text-fill: #7F0002;
 }
 
+.window-btn-close {
+    -fx-background-color: transparent;
+    -fx-text-fill: #7F0002;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+    -fx-padding: 6 14;
+    -fx-background-radius: 6;
+    -fx-font-size: 12px;
+}
 .window-btn-close:hover {
-    -fx-background-color: -color-danger-fg;
-    -fx-text-fill: -color-accent-fg;
+    -fx-background-color: #7F0002;
+    -fx-text-fill: white;
 }
 
 /* ==========================================================================
-   Milestone 3: Semantic Status Badges & Chart Nodes
+   Floating Window Controls Container
    ========================================================================== */
-
-/* Table Status Styling Row Factories */
-.status-cell-draft {
-    -fx-text-fill: -color-fg-muted;
-    -fx-font-weight: bold;
-}
-.status-cell-sent {
-    -fx-text-fill: -color-info-fg;
-    -fx-font-weight: bold;
-}
-.status-cell-paid {
-    -fx-text-fill: -color-success-fg;
-    -fx-font-weight: bold;
-}
-.status-cell-overdue {
-    -fx-text-fill: -color-danger-fg;
-    -fx-font-weight: bold;
-}
-.status-cell-cancelled {
-    -fx-text-fill: -color-fg-subtle;
-    -fx-font-style: italic;
-}
-
-/* Operational Chart Node Overrides */
-.chart {
-    -fx-padding: 10px;
-}
-.chart-plot-background {
-    -fx-background-color: transparent;
-}
-.chart-vertical-grid-lines,
-.chart-horizontal-grid-lines {
-    -fx-stroke: -color-border-subtle;
-    -fx-stroke-dash-array: 3px, 3px;
-}
-.chart-alternative-row-fill {
-    -fx-fill: transparent;
-}
-.axis {
-    -fx-tick-label-fill: -color-fg-muted;
-    -fx-font-size: 11px;
-}
-.axis-label {
-    -fx-text-fill: -color-fg-default;
-    -fx-font-weight: bold;
-}
-
-/* Chart Series Colors mapped safely to AtlantaFX Palette */
-.default-color0.chart-bar {
-    -fx-bar-fill: linear-gradient(to top, -color-accent-emphasis, -color-accent-subtle);
-    -fx-background-radius: 4 4 0 0;
+.floating-controls-container {
+    -fx-background-color: rgba(18, 18, 21, 0.9);
+    -fx-background-radius: 8;
+    -fx-border-color: -color-border-default;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-padding: 2;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.4), 12, 0, 0, 4);
 }

@@ -1,25 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
+
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
 
 <VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.said.freelance.ui.InvoiceController">
     
-    <VBox styleClass="page-header">
-        <Label text="Invoices" styleClass="page-title"/>
-        <Label text="Manage billing and track payments" styleClass="page-subtitle"/>
-    </VBox>
-    
+    <HBox styleClass="page-header" alignment="CENTER_LEFT">
+        <VBox spacing="4.0" HBox.hgrow="ALWAYS">
+            <Label text="Invoices" styleClass="page-title"/>
+            <Label text="Manage billing and track payments" styleClass="page-subtitle"/>
+        </VBox>
+        <Button text="+ Create Invoice" onAction="#handleCreateInvoice" styleClass="button, accent"/>
+    </HBox>
+
     <VBox VBox.vgrow="ALWAYS" styleClass="table-container">
-        <HBox alignment="CENTER_RIGHT" spacing="10" style="-fx-padding: 0 0 10 0;">
-            <Button text="Create Invoice" styleClass="button, accent"/>
-        </HBox>
-        
-        <TableView fx:id="invoiceTable" styleClass="table-view" VBox.vgrow="ALWAYS">
+        <TableView fx:id="invoiceTable" VBox.vgrow="ALWAYS">
             <columns>
-                <TableColumn fx:id="invoiceIdCol" text="Invoice #" prefWidth="100.0"/>
+                <TableColumn fx:id="invoiceNumCol" text="Invoice #" prefWidth="150.0"/>
                 <TableColumn fx:id="clientCol" text="Client" prefWidth="200.0"/>
                 <TableColumn fx:id="amountCol" text="Amount" prefWidth="120.0"/>
-                <TableColumn fx:id="dateCol" text="Issue Date" prefWidth="120.0"/>
+                <TableColumn fx:id="dateCol" text="Issue Date" prefWidth="130.0"/>
                 <TableColumn fx:id="statusCol" text="Status" prefWidth="120.0"/>
             </columns>
             <columnResizePolicy>

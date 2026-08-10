@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
+
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
@@ -9,35 +10,31 @@
         <Label text="Log hours for your active projects" styleClass="page-subtitle"/>
     </VBox>
     
-    <!-- Input Form -->
     <VBox styleClass="form-panel">
         <Label text="New Time Entry" styleClass="form-section-title"/>
-        <HBox styleClass="form-row">
-            <VBox styleClass="field-group" HBox.hgrow="ALWAYS">
+        <HBox spacing="15.0" alignment="BOTTOM_CENTER">
+            <VBox styleClass="field-group" HBox.hgrow="SOMETIMES" prefWidth="250.0" spacing="6.0">
                 <Label text="PROJECT" styleClass="field-label"/>
-                <ComboBox fx:id="projectComboBox" maxWidth="Infinity" styleClass="combo-box"/>
+                <ComboBox fx:id="projectComboBox" maxWidth="Infinity" promptText="Select project..."/>
             </VBox>
             
-            <VBox styleClass="field-group" HBox.hgrow="ALWAYS">
+            <VBox styleClass="field-group" HBox.hgrow="ALWAYS" spacing="6.0">
                 <Label text="TASK DESCRIPTION" styleClass="field-label"/>
-                <TextField fx:id="taskDescField" promptText="What are you working on?" styleClass="text-field" HBox.hgrow="ALWAYS"/>
+                <TextField fx:id="taskDescField" promptText="What are you working on?"/>
             </VBox>
             
-            <VBox styleClass="field-group" alignment="BOTTOM_RIGHT">
-                <Button fx:id="startStopBtn" text="Start Timer" styleClass="button, accent"/>
-            </VBox>
+            <Button fx:id="startStopBtn" onAction="#handleStartStop" text="Start Timer" styleClass="button, accent"/>
         </HBox>
     </VBox>
 
-    <!-- Recent Entries Table -->
     <VBox VBox.vgrow="ALWAYS" styleClass="table-container">
-        <Label text="RECENT ENTRIES" styleClass="table-heading" style="-fx-padding: 0 0 10 0;"/>
-        <TableView fx:id="timeTable" styleClass="table-view" VBox.vgrow="ALWAYS">
+        <Label text="RECENT ENTRIES" styleClass="table-heading"/>
+        <TableView fx:id="timeTable" VBox.vgrow="ALWAYS">
             <columns>
-                <TableColumn fx:id="entryProjectCol" text="Project" prefWidth="150.0"/>
-                <TableColumn fx:id="entryTaskCol" text="Task" prefWidth="250.0"/>
-                <TableColumn fx:id="entryDurationCol" text="Duration" prefWidth="100.0"/>
-                <TableColumn fx:id="entryDateCol" text="Date" prefWidth="100.0"/>
+                <TableColumn fx:id="entryProjectCol" text="Project" prefWidth="200.0"/>
+                <TableColumn fx:id="entryTaskCol" text="Task Description" prefWidth="350.0"/>
+                <TableColumn fx:id="entryDurationCol" text="Duration" prefWidth="120.0"/>
+                <TableColumn fx:id="entryDateCol" text="Date" prefWidth="150.0"/>
             </columns>
             <columnResizePolicy>
                 <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />
