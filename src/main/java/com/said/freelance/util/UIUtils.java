@@ -1,44 +1,43 @@
 package com.said.freelance.util;
 
-import javafx.application.Platform;
 import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
+import javafx.stage.Window;
+import java.util.Optional;
 
 public class UIUtils {
-    
+
     /**
-     * Displays a clean, professional error popup on the main JavaFX thread.
+     * Shows a standard error alert.
      */
     public static void showError(String title, String message) {
-        Platform.runLater(() -> {
-            Alert alert = new Alert(Alert.AlertType.ERROR);
-            alert.setTitle(title);
-            alert.setHeaderText(null);
-            alert.setContentText(message);
-            alert.showAndWait();
-        });
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
     }
 
     /**
-     * Safely converts text input into a double for the database.
-     * If the user inputs text instead of numbers, it catches it, shows an error popup, 
-     * and stops the database query from running.
+     * Shows a standard information alert.
      */
-    public static double parseSafeDouble(String value, String fieldName) throws NumberFormatException {
-        if (value == null || value.trim().isEmpty()) {
-            return 0.0;
-        }
-        
-        try {
-            // Strip out commas in case the user types "1,000" instead of "1000"
-            return Double.parseDouble(value.replace(",", ""));
-        } catch (NumberFormatException e) {
-            showError("Invalid Input", fieldName + " must be a valid number. Please check your formatting.");
-            throw e; 
-        }
+    public static void showInfo(String title, String message) {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
     }
 
-    public static void showDatabaseError(String action, Exception e) {
-        String detail = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
-        showError("Database Error", "Could not " + action + ".\n" + detail);
+    /**
+     * Shows a confirmation dialog and returns true if the user clicked OK/YES.
+     */
+    public static boolean showConfirmation(String title, String message) {
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION, message, ButtonType.YES, ButtonType.NO);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        
+        Optional<ButtonType> result = alert.showAndWait();
+        return result.isPresent() && result.get() == ButtonType.YES;
     }
 }

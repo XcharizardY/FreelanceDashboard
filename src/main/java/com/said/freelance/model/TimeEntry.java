@@ -2,32 +2,46 @@ package com.said.freelance.model;
 
 public class TimeEntry {
     private int id;
-    private String task;
     private int projectId;
-    private double hours;
-    private String date;
-    private String notes;
-    private boolean isBillable;
-    private boolean billed;
+    private String taskDescription;
+    private double durationHours;
+    private String createdAt;
+    
+    // UI-specific field populated via SQL JOIN
+    private String projectName; 
 
-    public TimeEntry(int id, String task, int projectId, double hours, String date, String notes, boolean isBillable, boolean billed) {
+    public TimeEntry(int id, int projectId, String taskDescription, double durationHours, String createdAt) {
         this.id = id;
-        this.task = task;
         this.projectId = projectId;
-        this.hours = hours;
-        this.date = date;
-        this.notes = notes;
-        this.isBillable = isBillable;
-        this.billed = billed;
+        this.taskDescription = taskDescription;
+        this.durationHours = durationHours;
+        this.createdAt = createdAt;
     }
 
+    // --- Custom UI Getters used by PropertyValueFactory ---
+    
+    public String getDurationFormatted() {
+        long h = (long) durationHours;
+        long m = (long) ((durationHours - h) * 60);
+        return String.format("%02d:%02d", h, m);
+    }
+
+    public String getDateFormatted() {
+        // Formats "YYYY-MM-DD HH:MM:SS" to just "YYYY-MM-DD"
+        if (createdAt != null && createdAt.length() >= 10) {
+            return createdAt.substring(0, 10);
+        }
+        return createdAt;
+    }
+
+    // --- Standard Getters & Setters ---
+    
+    public String getProjectName() { return projectName; }
+    public void setProjectName(String projectName) { this.projectName = projectName; }
+
     public int getId() { return id; }
-    public void setId(int id) { this.id = id; }
-    public String getTask() { return task; }
     public int getProjectId() { return projectId; }
-    public double getHours() { return hours; }
-    public String getDate() { return date; }
-    public String getNotes() { return notes; }
-    public boolean isBillable() { return isBillable; }
-    public boolean isBilled() { return billed; }
+    public String getTaskDescription() { return taskDescription; }
+    public double getDurationHours() { return durationHours; }
+    public String getCreatedAt() { return createdAt; }
 }

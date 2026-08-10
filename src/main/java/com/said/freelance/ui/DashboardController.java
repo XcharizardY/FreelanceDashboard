@@ -1,99 +1,56 @@
 package com.said.freelance.ui;
 
-import atlantafx.base.theme.PrimerDark;
-import atlantafx.base.theme.PrimerLight;
-import com.said.freelance.util.UIUtils;
-import javafx.application.Application;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
-import javafx.scene.control.Button;
-import javafx.scene.layout.BorderPane;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.StackPane;
-import javafx.scene.input.MouseEvent;
-import javafx.stage.Stage;
-import javafx.stage.WindowEvent;
-
-import java.util.List;
+import java.io.IOException;
 
 public class DashboardController {
-    @FXML private BorderPane rootPane;
-    @FXML private StackPane contentArea;
-    @FXML private Button navHome;
-    @FXML private Button navClients;
-    @FXML private Button navProjects;
-    @FXML private Button navTimeTracker;
-    @FXML private Button navInvoices;
-    @FXML private Button themeToggleBtn;
 
-    private boolean isLightMode = false;
-    private double xOffset = 0;
-    private double yOffset = 0;
+    @FXML private ToggleGroup navigationGroup;
+    @FXML private ToggleButton btnHome;
+    @FXML private ToggleButton btnClients;
+    @FXML private ToggleButton btnProjects;
+    @FXML private ToggleButton btnTime;
+    @FXML private ToggleButton btnInvoices;
+    
+    @FXML private StackPane contentArea;
 
     @FXML
     public void initialize() {
-        showHome();
-    }
+        // 1. Wire up the navigation buttons to load their specific views
+        btnHome.setOnAction(e -> loadView("/fxml/home.fxml"));
+        btnClients.setOnAction(e -> loadView("/fxml/clients.fxml"));
+        btnProjects.setOnAction(e -> loadView("/fxml/project-detail.fxml"));
+        btnTime.setOnAction(e -> loadView("/fxml/time-tracker.fxml"));
+        btnInvoices.setOnAction(e -> loadView("/fxml/invoice.fxml"));
 
-    @FXML private void showHome() { setActiveNav(navHome); loadView("/fxml/home.fxml"); }
-    @FXML private void showClients() { setActiveNav(navClients); loadView("/fxml/clients.fxml"); }
-    @FXML private void showProjects() { setActiveNav(navProjects); loadView("/fxml/project-detail.fxml"); }
-    @FXML private void showTimeTracker() { setActiveNav(navTimeTracker); loadView("/fxml/time-tracker.fxml"); }
-    @FXML private void showInvoices() { setActiveNav(navInvoices); loadView("/fxml/invoice.fxml"); }
-
-    @FXML
-    private void toggleTheme() {
-        isLightMode = !isLightMode;
-        Application.setUserAgentStylesheet(
-                isLightMode ? new PrimerLight().getUserAgentStylesheet()
-                        : new PrimerDark().getUserAgentStylesheet());
-        themeToggleBtn.setText(isLightMode ? "Dark Mode" : "Light Mode");
-    }
-
-    @FXML
-    private void handleMousePressed(MouseEvent event) {
-        xOffset = event.getSceneX();
-        yOffset = event.getSceneY();
-    }
-
-    @FXML
-    private void handleMouseDragged(MouseEvent event) {
-        Stage stage = (Stage) rootPane.getScene().getWindow();
-        stage.setX(event.getScreenX() - xOffset);
-        stage.setY(event.getScreenY() - yOffset);
-    }
-
-    @FXML private void minimizeApp() { ((Stage) rootPane.getScene().getWindow()).setIconified(true); }
-
-    @FXML private void maximizeApp() {
-        Stage stage = (Stage) rootPane.getScene().getWindow();
-        stage.setMaximized(!stage.isMaximized());
-    }
-
-    @FXML private void closeApp() {
-        Stage stage = (Stage) rootPane.getScene().getWindow();
-        stage.fireEvent(new WindowEvent(stage, WindowEvent.WINDOW_CLOSE_REQUEST));
-    }
-
-    private void setActiveNav(Button active) {
-        for (Button btn : List.of(navHome, navClients, navProjects, navTimeTracker, navInvoices)) {
-            btn.getStyleClass().remove("sidebar-btn-active");
-        }
-        active.getStyleClass().add("sidebar-btn-active");
-    }
-
-    private void loadView(String fxml) {
-        try {
-            java.net.URL url = getClass().getResource(fxml);
-            if (url == null) {
-                UIUtils.showError("Missing File",
-                        "Cannot find: " + fxml + "\nMake sure it is exactly in src/main/resources/fxml/");
-                return;
+        // 2. Load the initial default view
+        loadView("/fxml/home.fxml");
+        
+        // 3. Prevent the user from un-toggling the currently selected button
+        navigationGroup.selectedToggleProperty().addListener((obs, oldVal, newVal) -> {
+            if (newVal == null && oldVal != null) {
+                oldVal.setSelected(true);
             }
-            Node view = FXMLLoader.load(url);
+        });
+    }
+
+    private void loadView(String fxmlPath) {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource(fxmlPath));
+            Node view = loader.load();
+            
+            // This is the fix for overlapping views. 
+            // setAll() clears out the old nodes in the StackPane and replaces them with the new one.
             contentArea.getChildren().setAll(view);
-        } catch (Exception e) {
-            UIUtils.showError("Crash Loading UI", "Failed to load: " + fxml + "\nError: " + e.getMessage());
+            
+        } catch (IOException e) {
+            e.printStackTrace();
+            System.err.println("Failed to load view: " + fxmlPath);
         }
     }
 }

@@ -5,27 +5,28 @@ public class Client {
     private String name;
     private String email;
     private String company;
-    private double hourlyRate;
 
-    public Client(int id, String name, String email, String company, double hourlyRate) {
+    public Client(int id, String name, String email, String company) {
         this.id = id;
         this.name = name;
         this.email = email;
         this.company = company;
-        this.hourlyRate = hourlyRate;
-    }
-
-    public Client(String name, String email, String company, double hourlyRate) {
-        this(0, name, email, company, hourlyRate);
     }
 
     public int getId() { return id; }
     public void setId(int id) { this.id = id; }
+
     public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
     public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+
     public String getCompany() { return company; }
-    public double getHourlyRate() { return hourlyRate; }
+    public void setCompany(String company) { this.company = company; }
 
     @Override
-    public String toString() { return name; }
+    public String toString() {
+        return name;
+    }
 }

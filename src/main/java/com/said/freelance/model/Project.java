@@ -2,35 +2,36 @@ package com.said.freelance.model;
 
 public class Project {
     private int id;
-    private String projectName;
+    private String name;
     private int clientId;
-    private String description;
-    private String startDate;
-    private String dueDate;
-    private double estimatedHours;
-    private double progressPercentage;
     private String status;
+    private String description;
 
-    public Project(int id, String projectName, int clientId, String description, String startDate, String dueDate, double estimatedHours, double progressPercentage, String status) {
+    public Project(int id, String name, int clientId, String status, String description) {
         this.id = id;
-        this.projectName = projectName;
+        this.name = name;
         this.clientId = clientId;
-        this.description = description;
-        this.startDate = startDate;
-        this.dueDate = dueDate;
-        this.estimatedHours = estimatedHours;
-        this.progressPercentage = progressPercentage;
         this.status = status;
+        this.description = description;
     }
 
     public int getId() { return id; }
     public void setId(int id) { this.id = id; }
-    public String getProjectName() { return projectName; }
+
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
     public int getClientId() { return clientId; }
-    public String getDescription() { return description; }
-    public String getStartDate() { return startDate; }
-    public String getDueDate() { return dueDate; }
-    public double getEstimatedHours() { return estimatedHours; }
-    public double getProgressPercentage() { return progressPercentage; }
+    public void setClientId(int clientId) { this.clientId = clientId; }
+
     public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+    
+    @Override
+    public String toString() {
+        return name; 
+    }
 }

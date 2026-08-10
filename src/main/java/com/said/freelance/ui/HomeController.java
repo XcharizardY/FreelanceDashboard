@@ -1,125 +1,140 @@
 package com.said.freelance.ui;
 
 import com.said.freelance.dao.DatabaseConnection;
-import com.said.freelance.util.UIUtils;
-import javafx.application.Platform;
+import com.said.freelance.model.TimeEntry;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
+import javafx.scene.chart.BarChart;
+import javafx.scene.chart.XYChart;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListView;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.cell.PropertyValueFactory;
+
 import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
+import java.sql.SQLException;
 
 public class HomeController {
+
+    // --- Metric Cards ---
+    @FXML private Label revenueLabel;
     @FXML private Label activeProjectsLabel;
-    @FXML private Label weeklyHoursLabel;
-    @FXML private Label monthlyRevenueLabel;
-    @FXML private Label outstandingBalanceLabel;
-    @FXML private Label dateSubtitle;
+    @FXML private Label hoursTrackedLabel;
+
+    // --- Chart & Tables ---
+    @FXML private BarChart<String, Number> revenueChart;
     
-    @FXML private ListView<String> overdueInvoiceListView;
-    @FXML private ListView<String> recentProjectsListView;
+    @FXML private TableView<TimeEntry> recentActivityTable;
+    @FXML private TableColumn<TimeEntry, String> projectCol;
+    @FXML private TableColumn<TimeEntry, String> hoursCol;
+    @FXML private TableColumn<TimeEntry, String> dateCol;
+
+    private ObservableList<TimeEntry> recentEntries = FXCollections.observableArrayList();
 
     @FXML
     public void initialize() {
-        dateSubtitle.setText(LocalDate.now().format(
-                DateTimeFormatter.ofPattern("EEEE, MMM dd, yyyy")) + " · Business Telemetry Stream");
-        new Thread(this::loadTelemetryGridsBackground).start();
+        // 1. Map Table Columns
+        projectCol.setCellValueFactory(new PropertyValueFactory<>("projectName"));
+        hoursCol.setCellValueFactory(new PropertyValueFactory<>("durationFormatted"));
+        dateCol.setCellValueFactory(new PropertyValueFactory<>("dateFormatted"));
+
+        // 2. Load Data from SQLite
+        loadMetrics();
+        loadChartData();
+        loadRecentActivity();
     }
 
-    private void loadTelemetryGridsBackground() {
+    private void loadMetrics() {
+        double totalRevenue = 0.0;
         int activeProjects = 0;
-        double weeklyHours = 0.0;
-        double monthlyRevenue = 0.0;
-        double outstandingBalance = 0.0;
-        
-        ObservableList<String> overdueAlerts = FXCollections.observableArrayList();
-        ObservableList<String> recentPipeline = FXCollections.observableArrayList();
-
-        LocalDate now = LocalDate.now();
-        String beginningOfMonth = now.withDayOfMonth(1).toString();
-        String beginningOfWeek = now.minusDays(now.getDayOfWeek().getValue() - 1).toString();
+        double totalHours = 0.0;
 
         try (Connection conn = DatabaseConnection.getConnection()) {
-            // 1. Calculate Active Projects Count
-            String projectQuery = "SELECT COUNT(*) AS total FROM projects WHERE status = 'Active'";
-            try (PreparedStatement pstmt = conn.prepareStatement(projectQuery);
-                 ResultSet rs = pstmt.executeQuery()) {
-                if (rs.next()) activeProjects = rs.getInt("total");
+            
+            // Query 1: Total Revenue (Only Paid Invoices)
+            try (ResultSet rs = conn.createStatement().executeQuery(
+                    "SELECT SUM(amount) FROM invoices WHERE status = 'Paid'")) {
+                if (rs.next()) totalRevenue = rs.getDouble(1);
             }
+            
+            // Query 2: Count Active Projects
+            try (ResultSet rs = conn.createStatement().executeQuery(
+                    "SELECT COUNT(id) FROM projects WHERE status = 'Active'")) {
+                if (rs.next()) activeProjects = rs.getInt(1);
+            }
+            
+            // Query 3: Total Hours Logged
+            try (ResultSet rs = conn.createStatement().executeQuery(
+                    "SELECT SUM(duration_hours) FROM time_entries")) {
+                if (rs.next()) totalHours = rs.getDouble(1);
+            }
+            
+        } catch (SQLException e) {
+            e.printStackTrace();
+            System.err.println("Failed to load dashboard metrics.");
+        }
 
-            // 2. Compute Velocity Tracker (Current Calendar Week Time logs)
-            String hoursQuery = "SELECT COALESCE(SUM(hours), 0) AS total FROM time_entries WHERE date >= ?";
-            try (PreparedStatement pstmt = conn.prepareStatement(hoursQuery)) {
-                pstmt.setString(1, beginningOfWeek);
-                try (ResultSet rs = pstmt.executeQuery()) {
-                    if (rs.next()) weeklyHours = rs.getDouble("total");
+        // Update UI Labels
+        revenueLabel.setText(String.format("$%,.2f", totalRevenue));
+        activeProjectsLabel.setText(String.valueOf(activeProjects));
+        hoursTrackedLabel.setText(String.format("%.1f", totalHours));
+    }
+
+    private void loadChartData() {
+        XYChart.Series<String, Number> series = new XYChart.Series<>();
+        series.setName("Revenue");
+
+        // Groups paid invoices by month using SQLite's strftime function
+        String query = "SELECT strftime('%Y-%m', issue_date) as month, SUM(amount) as total " +
+                       "FROM invoices WHERE status = 'Paid' " +
+                       "GROUP BY month ORDER BY month ASC LIMIT 6";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             ResultSet rs = conn.createStatement().executeQuery(query)) {
+
+            while (rs.next()) {
+                String month = rs.getString("month");
+                double total = rs.getDouble("total");
+                if (month != null) {
+                    series.getData().add(new XYChart.Data<>(month, total));
                 }
             }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
 
-            // 3. Collect Paid Balances within Current Month
-            String revenueQuery = "SELECT COALESCE(SUM(amount), 0) AS total FROM invoices WHERE status = 'Paid' AND date_paid >= ?";
-            try (PreparedStatement pstmt = conn.prepareStatement(revenueQuery)) {
-                pstmt.setString(1, beginningOfMonth);
-                try (ResultSet rs = pstmt.executeQuery()) {
-                    if (rs.next()) monthlyRevenue = rs.getDouble("total");
-                }
+        revenueChart.getData().clear();
+        revenueChart.getData().add(series);
+        revenueChart.setLegendVisible(false); // Hides the legend since we only have one dataset
+    }
+
+    private void loadRecentActivity() {
+        recentEntries.clear();
+        // Fetch the 5 most recent time entries
+        String query = "SELECT t.*, p.name as project_name FROM time_entries t " +
+                       "LEFT JOIN projects p ON t.project_id = p.id " +
+                       "ORDER BY t.created_at DESC LIMIT 5";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             ResultSet rs = conn.createStatement().executeQuery(query)) {
+
+            while (rs.next()) {
+                TimeEntry entry = new TimeEntry(
+                    rs.getInt("id"),
+                    rs.getInt("project_id"),
+                    rs.getString("task_description"),
+                    rs.getDouble("duration_hours"),
+                    rs.getString("created_at")
+                );
+                entry.setProjectName(rs.getString("project_name"));
+                recentEntries.add(entry);
             }
+            recentActivityTable.setItems(recentEntries);
 
-            // 4. Summarize Aggregate Unsettled Outstanding Liability Models
-            String outstandingQuery = "SELECT COALESCE(SUM(amount), 0) AS total FROM invoices WHERE status IN ('Sent', 'Overdue')";
-            try (PreparedStatement pstmt = conn.prepareStatement(outstandingQuery);
-                 ResultSet rs = pstmt.executeQuery()) {
-                if (rs.next()) outstandingBalance = rs.getDouble("total");
-            }
-
-            // 5. Query Overdue Invoices
-            String overdueQuery = "SELECT invoice_number, amount, date_due FROM invoices WHERE status = 'Overdue' ORDER BY date_due ASC";
-            try (PreparedStatement pstmt = conn.prepareStatement(overdueQuery);
-                 ResultSet rs = pstmt.executeQuery()) {
-                while (rs.next()) {
-                    overdueAlerts.add(String.format("🚨 %s — Save Total: $%.2f (Due: %s)", 
-                        rs.getString("invoice_number"), rs.getDouble("amount"), rs.getString("date_due")));
-                }
-            }
-            if (overdueAlerts.isEmpty()) {
-                overdueAlerts.add("✅ Clean Ledger: No outstanding invoices flagged overdue.");
-            }
-
-            // 6. Monitor Newly Appended Engagements Pipeline
-            String pipelineQuery = "SELECT p.project_name, c.name FROM projects p JOIN clients c ON p.client_id = c.id ORDER BY p.id DESC LIMIT 5";
-            try (PreparedStatement pstmt = conn.prepareStatement(pipelineQuery);
-                 ResultSet rs = pstmt.executeQuery()) {
-                while (rs.next()) {
-                    recentPipeline.add(String.format("📁 %s (%s)", rs.getString("project_name"), rs.getString("name")));
-                }
-            }
-            if (recentPipeline.isEmpty()) {
-                recentPipeline.add("No projects recorded. Add a client to begin tracking.");
-            }
-
-            // Safe UI Dispatch Loop
-            final int finalActiveProjects = activeProjects;
-            final double finalWeeklyHours = weeklyHours;
-            final double finalMonthlyRevenue = monthlyRevenue;
-            final double finalOutstandingBalance = outstandingBalance;
-
-            Platform.runLater(() -> {
-                activeProjectsLabel.setText(String.valueOf(finalActiveProjects));
-                weeklyHoursLabel.setText(String.format("%.1fh", finalWeeklyHours));
-                monthlyRevenueLabel.setText(String.format("$%.2f", finalMonthlyRevenue));
-                outstandingBalanceLabel.setText(String.format("$%.2f", finalOutstandingBalance));
-                
-                overdueInvoiceListView.setItems(overdueAlerts);
-                recentProjectsListView.setItems(recentPipeline);
-            });
-
-        } catch (Exception e) {
-            Platform.runLater(() -> UIUtils.showDatabaseError("stream live analytics telemetries", e));
+        } catch (SQLException e) {
+            e.printStackTrace();
         }
     }
 }

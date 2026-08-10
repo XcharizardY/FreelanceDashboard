@@ -1,88 +1,87 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<?import javafx.scene.chart.*?>
-<?import javafx.scene.control.*?>
-<?import javafx.scene.layout.*?>
 
-<BorderPane xmlns="[link removed]" xmlns:fx="[link removed]" fx:controller="com.said.freelance.ui.HomeController">
-    <top>
-        <VBox styleClass="page-header">
-            <Label text="Business Control Center" styleClass="page-title"/>
-            <Label fx:id="dateSubtitle" text="Loading active metric tracking grids..." styleClass="page-subtitle"/>
-        </VBox>
-    </top>
-    <center>
-        <ScrollPane fitToWidth="true" style="-fx-background-color: transparent; -fx-padding: 0;">
-            <VBox styleClass="home-content" spacing="24">
-                
-                <!-- Key Performance Metric Grid -->
-                <GridPane hgap="16" vgap="16">
-                    <columnConstraints>
-                        <ColumnConstraints percentWidth="25"/>
-                        <ColumnConstraints percentWidth="25"/>
-                        <ColumnConstraints percentWidth="25"/>
-                        <ColumnConstraints percentWidth="25"/>
-                    </columnConstraints>
-                    <children>
-                        <VBox spacing="10" styleClass="metric-card metric-card-projects" GridPane.columnIndex="0">
-                            <HBox styleClass="metric-card-header" spacing="8" alignment="CENTER_LEFT">
-                                <Label text="💼" styleClass="metric-icon"/>
-                                <Label text="Active Projects" styleClass="metric-label"/>
-                            </HBox>
-                            <Label fx:id="activeProjectsLabel" text="0" styleClass="metric-value"/>
-                        </VBox>
-                        <VBox spacing="10" styleClass="metric-card metric-card-hours" GridPane.columnIndex="1">
-                            <HBox styleClass="metric-card-header" spacing="8" alignment="CENTER_LEFT">
-                                <Label text="⏱" styleClass="metric-icon"/>
-                                <Label text="Hours This Week" styleClass="metric-label"/>
-                            </HBox>
-                            <Label fx:id="weeklyHoursLabel" text="0.0h" styleClass="metric-value"/>
-                        </VBox>
-                        <VBox spacing="10" styleClass="metric-card metric-card-revenue" GridPane.columnIndex="2">
-                            <HBox styleClass="metric-card-header" spacing="8" alignment="CENTER_LEFT">
-                                <Label text="💰" styleClass="metric-icon"/>
-                                <Label text="Revenue This Month" styleClass="metric-label"/>
-                            </HBox>
-                            <Label fx:id="monthlyRevenueLabel" text="$0.00" styleClass="metric-value"/>
-                        </VBox>
-                        <VBox spacing="10" styleClass="metric-card" style="-fx-border-color: rgba(225, 29, 72, 0.4);" GridPane.columnIndex="3">
-                            <HBox styleClass="metric-card-header" spacing="8" alignment="CENTER_LEFT">
-                                <Label text="⚠️" styleClass="metric-icon" style="-fx-text-fill: #E11D48;"/>
-                                <Label text="Outstanding Balance" styleClass="metric-label"/>
-                            </HBox>
-                            <Label fx:id="outstandingBalanceLabel" text="$0.00" styleClass="metric-value" style="-fx-text-fill: #E11D48;"/>
-                        </VBox>
-                    </children>
-                </GridGridPane>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.chart.CategoryAxis?>
+<?import javafx.scene.chart.BarChart?>
+<?import javafx.scene.chart.NumberAxis?>
 
-                <!-- Data Telemetry Section: Chart + Alerts Layout -->
-                <HBox spacing="20" alignment="TOP_LEFT" VBox.vgrow="ALWAYS">
-                    <!-- Business Revenue Chart Component -->
-                    <VBox HBox.hgrow="ALWAYS" style="-fx-background-color: -color-bg-default; -fx-background-radius: 12; -fx-padding: 16; -fx-border-color: -color-border-default; -fx-border-radius: 12;" prefWidth="550">
-                        <Label text="REVENUE PIPELINE VELOCITY BY CLIENT ($)" styleClass="table-heading"/>
-                        <BarChart fx:id="revenueBarChart" legendVisible="false" animated="false" prefHeight="240">
-                            <xAxis>
-                                <CategoryAxis side="BOTTOM" label="Client Profile"/>
-                            </xAxis>
-                            <yAxis>
-                                <NumberAxis side="LEFT" label="Total Invoiced ($)"/>
-                            </yAxis>
-                        </BarChart>
-                    </VBox>
+<VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.said.freelance.ui.HomeController">
+    
+    <!-- Page Header -->
+    <VBox styleClass="page-header">
+        <Label text="Dashboard" styleClass="page-title"/>
+        <Label text="Overview of your freelance operations" styleClass="page-subtitle"/>
+    </VBox>
 
-                    <!-- Critical Alerts Stack -->
-                    <VBox spacing="16" prefWidth="380">
-                        <VBox styleClass="table-container" style="-fx-background-color: -color-bg-default; -fx-background-radius: 12; -fx-padding: 14; -fx-border-color: -color-border-default; -fx-border-radius: 12;" VBox.vgrow="ALWAYS">
-                            <Label text="CRITICAL OVERDUE ALERTS" styleClass="table-heading" style="-fx-text-fill: #E11D48;"/>
-                            <ListView fx:id="overdueInvoiceListView" style="-fx-background-color: transparent;" prefHeight="95"/>
-                        </VBox>
-                        <VBox styleClass="table-container" style="-fx-background-color: -color-bg-default; -fx-background-radius: 12; -fx-padding: 14; -fx-border-color: -color-border-default; -fx-border-radius: 12;" VBox.vgrow="ALWAYS">
-                            <Label text="RECENT PIPELINE ENGAGEMENTS" styleClass="table-heading"/>
-                            <ListView fx:id="recentProjectsListView" style="-fx-background-color: transparent;" prefHeight="95"/>
-                        </VBox>
-                    </VBox>
+    <!-- Main Content Area -->
+    <VBox styleClass="home-content" VBox.vgrow="ALWAYS">
+        
+        <!-- Metrics Cards Row -->
+        <HBox styleClass="metrics-row">
+            
+            <!-- Revenue Card -->
+            <VBox styleClass="metric-card, metric-card-revenue" HBox.hgrow="ALWAYS">
+                <HBox styleClass="metric-card-header">
+                    <Label text="\$" styleClass="metric-icon, metric-icon-revenue"/>
+                    <Label text="Monthly Revenue" styleClass="metric-label"/>
                 </HBox>
-
+                <Label text="$4,250.00" styleClass="metric-value"/>
             </VBox>
-        </ScrollPane>
-    </center>
-</BorderPane>
+
+            <!-- Projects Card -->
+            <VBox styleClass="metric-card, metric-card-projects" HBox.hgrow="ALWAYS">
+                <HBox styleClass="metric-card-header">
+                    <Label text="P" styleClass="metric-icon, metric-icon-projects"/>
+                    <Label text="Active Projects" styleClass="metric-label"/>
+                </HBox>
+                <Label text="8" styleClass="metric-value"/>
+            </VBox>
+
+            <!-- Hours Card -->
+            <VBox styleClass="metric-card, metric-card-hours" HBox.hgrow="ALWAYS">
+                <HBox styleClass="metric-card-header">
+                    <Label text="T" styleClass="metric-icon, metric-icon-hours"/>
+                    <Label text="Hours Tracked" styleClass="metric-label"/>
+                </HBox>
+                <Label text="42.5" styleClass="metric-value"/>
+            </VBox>
+        </HBox>
+
+        <!-- Charts and Tables Area -->
+        <HBox spacing="24.0" VBox.vgrow="ALWAYS">
+            
+            <!-- Revenue Chart (Uses your .chart overrides) -->
+            <VBox HBox.hgrow="ALWAYS" styleClass="table-view" style="-fx-padding: 20;">
+                <Label text="Revenue Trends" styleClass="form-section-title"/>
+                <BarChart fx:id="revenueChart" VBox.vgrow="ALWAYS">
+                    <xAxis>
+                        <CategoryAxis label="Month" />
+                    </xAxis>
+                    <yAxis>
+                        <NumberAxis label="Amount ($)" />
+                    </yAxis>
+                </BarChart>
+            </VBox>
+
+            <!-- Recent Activity -->
+            <VBox HBox.hgrow="ALWAYS" styleClass="table-container">
+                <Label text="RECENT ACTIVITY" styleClass="table-heading" style="-fx-padding: 0 0 10 0;"/>
+                <TableView fx:id="recentActivityTable" styleClass="table-view" VBox.vgrow="ALWAYS">
+                    <columns>
+                        <TableColumn fx:id="projectCol" text="Project" prefWidth="150.0"/>
+                        <TableColumn fx:id="hoursCol" text="Hours" prefWidth="80.0"/>
+                        <TableColumn fx:id="dateCol" text="Date" prefWidth="120.0"/>
+                    </columns>
+                    <columnResizePolicy>
+                        <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />
+                    </columnResizePolicy>
+                </TableView>
+            </VBox>
+            
+        </HBox>
+    </VBox>
+</VBox>

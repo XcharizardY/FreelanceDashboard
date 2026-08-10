@@ -5,33 +5,36 @@ public class Invoice {
     private String invoiceNumber;
     private int clientId;
     private double amount;
+    private String issueDate;
     private String status;
-    private String dateCreated;
-    private String dateDue;
-    private String datePaid;
-    private String notes;
+    
+    // UI-specific field populated via SQL JOIN
+    private String clientName;
 
-    public Invoice(int id, String invoiceNumber, int clientId, double amount, String status, String dateCreated, String dateDue, String datePaid, String notes) {
+    public Invoice(int id, String invoiceNumber, int clientId, double amount, String issueDate, String status) {
         this.id = id;
         this.invoiceNumber = invoiceNumber;
         this.clientId = clientId;
         this.amount = amount;
+        this.issueDate = issueDate;
         this.status = status;
-        this.dateCreated = dateCreated;
-        this.dateDue = dateDue;
-        this.datePaid = datePaid;
-        this.notes = notes;
     }
 
+    // --- Custom UI Getters used by PropertyValueFactory ---
+    
+    public String getAmountFormatted() {
+        return String.format("$%,.2f", amount);
+    }
+
+    // --- Standard Getters & Setters ---
+    
+    public String getClientName() { return clientName; }
+    public void setClientName(String clientName) { this.clientName = clientName; }
+
     public int getId() { return id; }
-    public void setId(int id) { this.id = id; }
     public String getInvoiceNumber() { return invoiceNumber; }
     public int getClientId() { return clientId; }
     public double getAmount() { return amount; }
+    public String getIssueDate() { return issueDate; }
     public String getStatus() { return status; }
-    public void setStatus(String status) { this.status = status; }
-    public String getDateCreated() { return dateCreated; }
-    public String getDateDue() { return dateDue; }
-    public String getDatePaid() { return datePaid; }
-    public String getNotes() { return notes; }
 }

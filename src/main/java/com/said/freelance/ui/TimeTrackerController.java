@@ -3,182 +3,208 @@ package com.said.freelance.ui;
 import com.said.freelance.dao.DatabaseConnection;
 import com.said.freelance.model.Project;
 import com.said.freelance.model.TimeEntry;
-import com.said.freelance.util.UIUtils;
-import javafx.application.Platform;
-import javafx.beans.property.SimpleStringProperty;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
-import java.sql.*;
-import java.time.LocalDate;
-import java.util.Timer;
-import java.util.TimerTask;
+import javafx.util.Duration;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 
 public class TimeTrackerController {
+
+    // --- UI Components ---
+    @FXML private ComboBox<Project> projectComboBox;
+    @FXML private TextField taskDescField;
+    @FXML private Button startStopBtn;
+
     @FXML private TableView<TimeEntry> timeTable;
-    @FXML private TableColumn<TimeEntry, String> taskColumn, dateColumn;
-    @FXML private TableColumn<TimeEntry, Integer> projectColumn;
-    @FXML private TableColumn<TimeEntry, Double> hoursColumn;
-    @FXML private TableColumn<TimeEntry, String> billableColumn;
+    @FXML private TableColumn<TimeEntry, String> entryProjectCol;
+    @FXML private TableColumn<TimeEntry, String> entryTaskCol;
+    @FXML private TableColumn<TimeEntry, String> entryDurationCol;
+    @FXML private TableColumn<TimeEntry, String> entryDateCol;
 
-    @FXML private TextField taskField;
-    @FXML private TextArea notesAreaField;
-    @FXML private ComboBox<Project> projectField;
-    @FXML private CheckBox  billableToggleField;
+    // --- State & Data ---
+    private ObservableList<Project> activeProjects = FXCollections.observableArrayList();
+    private ObservableList<TimeEntry> recentEntries = FXCollections.observableArrayList();
+    
+    private boolean isTracking = false;
+    private LocalDateTime startTime;
+    private Timeline uiTimer;
 
-    @FXML private Label stopwatchTimerLabel;
-    @FXML private Button startStopwatchBtn;
-
-    // Live Stopwatch State Engine Attributes
-    private Timer trackingEngineTimer;
-    private long totalElapsedSeconds = 0;
-    private boolean isTimerRunning = false;
-
-    @FXML 
+    @FXML
     public void initialize() {
-        taskColumn.setCellValueFactory(new PropertyValueFactory<>("task"));
-        projectColumn.setCellValueFactory(new PropertyValueFactory<>("projectId"));
-        hoursColumn.setCellValueFactory(new PropertyValueFactory<>("hours"));
-        dateColumn.setCellValueFactory(new PropertyValueFactory<>("date"));
-        
-        billableColumn.setCellValueFactory(cellData -> {
-            TimeEntry e = cellData.getValue();
-            String status = e.isBillable() ? "Yes" : "No";
-            if (e.isBilled()) status += " (Invoiced)";
-            return new SimpleStringProperty(status);
+        // 1. Setup Table Columns (Requires standard JavaFX PropertyValueFactory matching your TimeEntry model fields)
+        entryProjectCol.setCellValueFactory(new PropertyValueFactory<>("projectName"));
+        entryTaskCol.setCellValueFactory(new PropertyValueFactory<>("taskDescription"));
+        entryDurationCol.setCellValueFactory(new PropertyValueFactory<>("durationFormatted"));
+        entryDateCol.setCellValueFactory(new PropertyValueFactory<>("dateFormatted"));
+
+        // 2. Setup Project ComboBox to display project names
+        projectComboBox.setCellFactory(param -> new ListCell<Project>() {
+            @Override
+            protected void updateItem(Project project, boolean empty) {
+                super.updateItem(project, empty);
+                setText((empty || project == null) ? null : project.getName());
+            }
         });
-        
-        new Thread(this::loadInitialDataBackground).start();
+        projectComboBox.setButtonCell(new ListCell<Project>() {
+            @Override
+            protected void updateItem(Project project, boolean empty) {
+                super.updateItem(project, empty);
+                setText((empty || project == null) ? null : project.getName());
+            }
+        });
+
+        // 3. Load Initial Data
+        loadActiveProjects();
+        loadRecentEntries();
     }
 
-    private void loadInitialDataBackground() {
-        ObservableList<Project> projects = FXCollections.observableArrayList();
-        ObservableList<TimeEntry> entries = FXCollections.observableArrayList();
+    private void loadActiveProjects() {
+        activeProjects.clear();
+        // Only load projects that aren't completed or cancelled
+        String query = "SELECT * FROM projects WHERE status NOT IN ('Completed', 'Cancelled')";
+        
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(query);
+             ResultSet rs = pstmt.executeQuery()) {
+            
+            while (rs.next()) {
+                activeProjects.add(new Project(
+                    rs.getInt("id"),
+                    rs.getString("name"),
+                    rs.getInt("client_id"),
+                    rs.getString("status"),
+                    rs.getString("description")
+                ));
+            }
+            projectComboBox.setItems(activeProjects);
+            
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+    }
 
-        try (Connection conn = DatabaseConnection.getConnection()) {
-            try (ResultSet rs = conn.createStatement().executeQuery("SELECT * FROM projects WHERE status = 'Active' ORDER BY project_name")) {
-                while (rs.next()) {
-                    projects.add(new Project(rs.getInt("id"), rs.getString("project_name"), rs.getInt("client_id"), rs.getString("description"), rs.getString("start_date"), rs.getString("due_date"), rs.getDouble("estimated_hours"), rs.getDouble("progress_percentage"), rs.getString("status")));
-                }
+    private void loadRecentEntries() {
+        recentEntries.clear();
+        // JOIN with projects to get the project name for the table view
+        String query = "SELECT t.*, p.name as project_name FROM time_entries t " +
+                       "LEFT JOIN projects p ON t.project_id = p.id " +
+                       "ORDER BY t.created_at DESC LIMIT 50";
+        
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(query);
+             ResultSet rs = pstmt.executeQuery()) {
+            
+            while (rs.next()) {
+                TimeEntry entry = new TimeEntry(
+                    rs.getInt("id"),
+                    rs.getInt("project_id"),
+                    rs.getString("task_description"),
+                    rs.getDouble("duration_hours"),
+                    rs.getString("created_at")
+                );
+                // Assuming your TimeEntry model has a setter for the joined project name for UI convenience
+                entry.setProjectName(rs.getString("project_name")); 
+                recentEntries.add(entry);
             }
-            try (ResultSet rs = conn.createStatement().executeQuery("SELECT * FROM time_entries ORDER BY date DESC, id DESC")) {
-                while (rs.next()) {
-                    entries.add(new TimeEntry(
-                        rs.getInt("id"), rs.getString("task"), rs.getInt("project_id"),
-                        rs.getDouble("hours"), rs.getString("date"), rs.getString("notes"),
-                        rs.getInt("is_billable") == 1, rs.getInt("billed") == 1
-                    ));
-                }
-            }
-            Platform.runLater(() -> {
-                projectField.setItems(projects);
-                timeTable.setItems(entries);
-            });
-        } catch (Exception e) {
-            Platform.runLater(() -> UIUtils.showDatabaseError("load studio properties", e));
+            timeTable.setItems(recentEntries);
+            
+        } catch (SQLException e) {
+            e.printStackTrace();
         }
     }
 
     @FXML
-    private void handleToggleStopwatch() {
-        if (!isTimerRunning) {
-            // Validation Before Firing Stopwatch
-            if (taskField.getText().isBlank() || projectField.getValue() == null) {
-                UIUtils.showError("Required Fields Missing", "Select a project and provide a task definition before tracking.");
+    private void handleStartStop(ActionEvent event) {
+        if (!isTracking) {
+            // Validation
+            if (projectComboBox.getValue() == null) {
+                System.err.println("Validation Error: Please select a project to track time against.");
                 return;
             }
-            isTimerRunning = true;
-            startStopwatchBtn.setText("Stop & Log Time");
-            startStopwatchBtn.setStyle("-fx-background-color: #E11D48; -fx-text-fill: white;");
-            totalElapsedSeconds = 0;
 
-            trackingEngineTimer = new Timer(true);
-            trackingEngineTimer.scheduleAtFixedRate(new TimerTask() {
-                @Override
-                public void run() {
-                    totalElapsedSeconds++;
-                    long hours = totalElapsedSeconds / 3600;
-                    long minutes = (totalElapsedSeconds % 3600) / 60;
-                    long seconds = totalElapsedSeconds % 60;
-                    String formattedTime = String.format("%02d:%02d:%02d", hours, minutes, seconds);
-                    Platform.runLater(() -> stopwatchTimerLabel.setText(formattedTime));
-                }
-            }, 1000, 1000);
-        } else {
-            // Halt Engine & Commit Session Hours
-            isTimerRunning = false;
-            startStopwatchBtn.setText("Start Timer");
-            startStopwatchBtn.setStyle(null);
-            if (trackingEngineTimer != null) trackingEngineTimer.cancel();
-
-            double computedHours = totalElapsedSeconds / 3600.0;
-            if (computedHours < 0.001) computedHours = 0.01; // Minimum rounding lower bound
-
-            saveTimeRecord(taskField.getText().trim(), projectField.getValue().getId(), computedHours, notesAreaField.getText().trim(), billableToggleField.isSelected());
+            // Start Timer
+            isTracking = true;
+            startTime = LocalDateTime.now();
             
-            taskField.clear();
-            notesAreaField.clear();
-            stopwatchTimerLabel.setText("00:00:00");
+            // Update UI
+            startStopBtn.setText("Stop Timer (00:00:00)");
+            startStopBtn.getStyleClass().remove("accent");
+            startStopBtn.getStyleClass().add("btn-danger");
+            projectComboBox.setDisable(true);
+            taskDescField.setDisable(true);
+
+            // Start UI clock update loop
+            uiTimer = new Timeline(new KeyFrame(Duration.seconds(1), e -> updateTimerUI()));
+            uiTimer.setCycleCount(Animation.INDEFINITE);
+            uiTimer.play();
+
+        } else {
+            // Stop Timer
+            isTracking = false;
+            uiTimer.stop();
+            LocalDateTime endTime = LocalDateTime.now();
+            
+            // Calculate hours worked
+            long minutes = ChronoUnit.MINUTES.between(startTime, endTime);
+            double hoursWorked = Math.max(minutes / 60.0, 0.01); // Minimum 0.01 hours to prevent zero-logging
+            
+            saveTimeEntry(hoursWorked);
+
+            // Reset UI
+            startStopBtn.setText("Start Timer");
+            startStopBtn.getStyleClass().remove("btn-danger");
+            startStopBtn.getStyleClass().add("accent");
+            projectComboBox.setDisable(false);
+            taskDescField.setDisable(false);
+            taskDescField.clear();
         }
     }
 
-    @FXML
-    private void handleLogManualEntry() {
-        TextInputDialog dialog = new TextInputDialog("1.0");
-        dialog.setTitle("Manual Session Entry");
-        dialog.setHeaderText("Log Manual Session Duration");
-        dialog.setContentText("Enter accurate session length in hours (e.g. 2.5):");
-        dialog.showAndWait().ifPresent(inputString -> {
-            try {
-                double hours = UIUtils.parseSafeDouble(inputString, "Hours");
-                if (hours <= 0 || projectField.getValue() == null || taskField.getText().isBlank()) {
-                    UIUtils.showError("Invalid Entry Data", "Verify task descriptions, valid durations, and target projects.");
-                    return;
-                }
-                saveTimeRecord(taskField.getText().trim(), projectField.getValue().getId(), hours, notesAreaField.getText().trim(), billableToggleField.isSelected());
-                taskField.clear();
-                notesAreaField.clear();
-            } catch (Exception ignored) {}
-        });
+    private void updateTimerUI() {
+        if (startTime != null) {
+            long seconds = ChronoUnit.SECONDS.between(startTime, LocalDateTime.now());
+            long h = seconds / 3600;
+            long m = (seconds % 3600) / 60;
+            long s = seconds % 60;
+            startStopBtn.setText(String.format("Stop Timer (%02d:%02d:%02d)", h, m, s));
+        }
     }
 
-    private void saveTimeRecord(String task, int projectId, double hours, String notes, boolean isBillable) {
-        String query = "INSERT INTO time_entries (task, project_id, hours, date, notes, is_billable, billed) VALUES (?, ?, ?, ?, ?, ?, 0)";
+    private void saveTimeEntry(double hoursWorked) {
+        Project selectedProject = projectComboBox.getValue();
+        String task = taskDescField.getText();
+        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+
+        String query = "INSERT INTO time_entries (project_id, task_description, duration_hours, created_at) VALUES (?, ?, ?, ?)";
+        
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(query)) {
-            pstmt.setString(1, task);
-            pstmt.setInt(2, projectId);
-            pstmt.setDouble(3, hours);
-            pstmt.setString(4, LocalDate.now().toString());
-            pstmt.setString(5, notes);
-            pstmt.setInt(6, isBillable ? 1 : 0);
+            
+            pstmt.setInt(1, selectedProject.getId());
+            pstmt.setString(2, task != null ? task : "General Work");
+            pstmt.setDouble(3, hoursWorked);
+            pstmt.setString(4, timestamp);
             pstmt.executeUpdate();
-            new Thread(this::loadInitialDataBackground).start();
-        } catch (Exception e) {
-            UIUtils.showDatabaseError("append time record log entry", e);
-        }
-    }
-
-    @FXML 
-    private void handleDeleteTimeEntry() {
-        TimeEntry selected = timeTable.getSelectionModel().getSelectedItem();
-        if (selected == null) {
-            UIUtils.showError("Selection Missing", "Please select a time log cell from the overview table.");
-            return;
-        }
-        if (selected.isBilled()) {
-            UIUtils.showError("Delete Blocked", "This entry has already been processed on an issued invoice.");
-            return;
-        }
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement delete = conn.prepareStatement("DELETE FROM time_entries WHERE id = ?")) {
-            delete.setInt(1, selected.getId());
-            delete.executeUpdate();
-            new Thread(this::loadInitialDataBackground).start();
-        } catch (Exception e) {
-            UIUtils.showDatabaseError("clear tracking ledger entry", e);
+            
+            // Refresh table
+            loadRecentEntries();
+            
+        } catch (SQLException e) {
+            e.printStackTrace();
         }
     }
 }
