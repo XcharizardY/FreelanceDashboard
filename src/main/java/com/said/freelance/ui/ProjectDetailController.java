@@ -79,8 +79,7 @@ public class ProjectDetailController {
             projectListView.setItems(projectList);
             
         } catch (SQLException e) {
-            e.printStackTrace();
-            // TODO: Add UI alert for database failure
+            showError("Could not load projects", e.getMessage());
         }
     }
 
@@ -104,7 +103,7 @@ public class ProjectDetailController {
             clientComboBox.setItems(clientList);
             
         } catch (SQLException e) {
-            e.printStackTrace();
+            showError("Could not load clients", e.getMessage());
         }
     }
 
@@ -159,7 +158,8 @@ public class ProjectDetailController {
                 pstmt.executeUpdate();
                 
             } catch (SQLException e) {
-                e.printStackTrace();
+                showError("Could not create project", e.getMessage());
+                return;
             }
         } else {
             // UPDATE existing project
@@ -175,7 +175,8 @@ public class ProjectDetailController {
                 pstmt.executeUpdate();
                 
             } catch (SQLException e) {
-                e.printStackTrace();
+                showError("Could not update project", e.getMessage());
+                return;
             }
         }
         

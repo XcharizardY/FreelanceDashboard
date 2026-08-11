@@ -93,7 +93,7 @@ public class TimeTrackerController {
             projectComboBox.setItems(activeProjects);
             
         } catch (SQLException e) {
-            e.printStackTrace();
+            showError("Could not load active projects", e.getMessage());
         }
     }
 
@@ -123,7 +123,7 @@ public class TimeTrackerController {
             timeTable.setItems(recentEntries);
             
         } catch (SQLException e) {
-            e.printStackTrace();
+            showError("Could not load recent entries", e.getMessage());
         }
     }
 
@@ -205,7 +205,15 @@ public class TimeTrackerController {
             loadRecentEntries();
             
         } catch (SQLException e) {
-            e.printStackTrace();
+            showError("Could not save time entry", e.getMessage());
         }
+    }
+
+    private void showError(String title, String message) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
     }
 }

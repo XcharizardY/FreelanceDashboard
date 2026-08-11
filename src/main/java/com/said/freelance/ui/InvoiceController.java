@@ -271,10 +271,13 @@ public class InvoiceController {
     private String generateInvoiceNumber() {
         String prefix = "INV-" + LocalDate.now().getYear() + "-";
         int next = 1;
+        String query = "SELECT COUNT(*) FROM invoices WHERE invoice_number LIKE ?";
         try (Connection conn = DatabaseConnection.getConnection();
-             ResultSet rs = conn.createStatement().executeQuery(
-                 "SELECT COUNT(*) FROM invoices WHERE invoice_number LIKE '" + prefix + "%'")) {
-            if (rs.next()) next = rs.getInt(1) + 1;
+             PreparedStatement pstmt = conn.prepareStatement(query)) {
+            pstmt.setString(1, prefix + "%");
+            try (ResultSet rs = pstmt.executeQuery()) {
+                if (rs.next()) next = rs.getInt(1) + 1;
+            }
         } catch (SQLException ignored) {}
         return prefix + String.format("%03d", next);
     }
