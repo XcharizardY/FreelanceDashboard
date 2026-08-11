@@ -241,22 +241,52 @@ public class InvoiceController {
 
         String query = "INSERT INTO invoices (invoice_number, client_id, amount, issue_date, status) VALUES (?, ?, ?, ?, ?)";
         try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(query)) {
+             PreparedStatement pstmt = conn.prepareStatement(query, java.sql.Statement.RETURN_GENERATED_KEYS)) {
             pstmt.setString(1, invoiceNumber);
             pstmt.setInt(2, form.clientId());
             pstmt.setDouble(3, form.amount());
             pstmt.setString(4, form.issueDate());
             pstmt.setString(5, form.status());
             pstmt.executeUpdate();
+
+            int newInvoiceId;
+            try (ResultSet keys = pstmt.getGeneratedKeys()) {
+                newInvoiceId = keys.next() ? keys.getInt(1) : -1;
+            }
+            if (newInvoiceId > 0) {
+                markHoursAsBilled(form.clientId(), newInvoiceId);
+            }
+
             loadInvoices();
         } catch (SQLException e) {
             showError("Could not create invoice", e.getMessage());
         }
     }
 
+    /**
+     * Attaches every currently-unbilled time entry for this client's projects
+     * to the newly created invoice, so future invoices won't double-count them.
+     */
+    private void markHoursAsBilled(int clientId, int invoiceId) {
+        String query = "UPDATE time_entries SET invoice_id = ? " +
+                       "WHERE invoice_id IS NULL AND project_id IN " +
+                       "(SELECT id FROM projects WHERE client_id = ?)";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(query)) {
+            pstmt.setInt(1, invoiceId);
+            pstmt.setInt(2, clientId);
+            pstmt.executeUpdate();
+        } catch (SQLException e) {
+            showError("Invoice created, but could not mark hours as billed", e.getMessage());
+        }
+    }
+
     private double getTrackedHours(int clientId) {
+        // Only count hours that haven't been attached to a prior invoice yet,
+        // otherwise every new invoice re-bills the client's entire lifetime total.
         String query = "SELECT COALESCE(SUM(t.duration_hours), 0) FROM time_entries t " +
-                         "JOIN projects p ON t.project_id = p.id WHERE p.client_id = ?";
+                         "JOIN projects p ON t.project_id = p.id " +
+                         "WHERE p.client_id = ? AND t.invoice_id IS NULL";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(query)) {
             pstmt.setInt(1, clientId);

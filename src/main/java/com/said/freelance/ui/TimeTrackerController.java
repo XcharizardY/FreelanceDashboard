@@ -160,8 +160,8 @@ public class TimeTrackerController {
             LocalDateTime endTime = LocalDateTime.now();
             
             // Calculate hours worked
-            long minutes = ChronoUnit.MINUTES.between(startTime, endTime);
-            double hoursWorked = Math.max(minutes / 60.0, 0.01); // Minimum 0.01 hours to prevent zero-logging
+            long seconds = ChronoUnit.SECONDS.between(startTime, endTime);
+            double hoursWorked = Math.max(seconds / 3600.0, 0.01); // Minimum 0.01 hours to prevent zero-logging
             
             saveTimeEntry(hoursWorked);
 

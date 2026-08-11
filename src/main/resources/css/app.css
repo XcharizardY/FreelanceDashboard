@@ -2,22 +2,31 @@
    High-End SaaS Dark Theme (Black, Gray, #7F0002 Red Accent)
    ========================================================================== */
 .root {
-    -color-bg-inset: #09090b;         /* Deepest Vercel Black */
-    -color-bg-default: #121215;       /* Card / Surface Background */
-    -color-bg-subtle: #1c1c21;        /* Hover / Active State */
-    
-    -color-fg-default: #fafafa;       /* Primary High-Contrast Text */
-    -color-fg-muted: #a1a1aa;         /* Secondary Muted Text */
-    -color-fg-subtle: #71717a;        /* Labels & Hints */
-    
-    -color-border-default: #27272a;   /* Subtle Borders */
-    
-    /* Brand Accent */
+    /* Brand accent only - always applied, independent of theme */
     -color-accent-emphasis: #7F0002;
     -color-accent-fg: #FFFFFF;
     -color-accent-subtle: rgba(127, 0, 2, 0.25);
 
     -fx-font-family: "Segoe UI", -apple-system, sans-serif;
+}
+
+/* Custom dark palette - scoped to the "dark-brand" pseudo-class instead of
+   being permanently baked into .root. DashboardController toggles this
+   pseudo-class on the root pane alongside the PrimerDark/PrimerLight switch,
+   so these hardcoded colors only apply while dark mode is actually active;
+   switching to light mode cleanly falls back to PrimerLight's own colors
+   instead of these hardcoded dark ones staying stuck on top of it. */
+.root:dark-brand {
+    -color-bg-inset: #09090b;         /* Deepest Vercel Black */
+    -color-bg-default: #121215;       /* Card / Surface Background */
+    -color-bg-subtle: #1c1c21;        /* Hover / Active State */
+
+    -color-fg-default: #fafafa;       /* Primary High-Contrast Text */
+    -color-fg-muted: #a1a1aa;         /* Secondary Muted Text */
+    -color-fg-subtle: #71717a;        /* Labels & Hints */
+
+    -color-border-default: #27272a;   /* Subtle Borders */
+
     -fx-background-color: -color-bg-inset;
 }
 
@@ -93,7 +102,7 @@
 
 .toggle-button.sidebar-btn:selected {
     -fx-background-color: -color-accent-subtle;
-    -fx-text-fill: #ff6b6b;
+    -fx-text-fill: -color-accent-emphasis;
     -fx-font-weight: bold;
 }
 
@@ -223,13 +232,16 @@
    Window Controls (#7F0002 Accent)
    ========================================================================== */
 .floating-controls-container {
-    -fx-background-color: rgba(18, 18, 21, 0.9);
+    /* -color-bg-overlay is AtlantaFX's own popover/overlay surface color -
+       it adapts automatically between PrimerDark and PrimerLight, instead of
+       staying hardcoded black and clashing with the light theme. */
+    -fx-background-color: -color-bg-overlay;
     -fx-background-radius: 8;
     -fx-border-color: -color-border-default;
     -fx-border-radius: 8;
     -fx-border-width: 1;
     -fx-padding: 2;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.4), 12, 0, 0, 4);
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.25), 12, 0, 0, 4);
 }
 
 .window-btn {
@@ -258,17 +270,4 @@
 .window-btn-close:hover {
     -fx-background-color: #7F0002;
     -fx-text-fill: white;
-}
-
-/* ==========================================================================
-   Floating Window Controls Container
-   ========================================================================== */
-.floating-controls-container {
-    -fx-background-color: rgba(18, 18, 21, 0.9);
-    -fx-background-radius: 8;
-    -fx-border-color: -color-border-default;
-    -fx-border-radius: 8;
-    -fx-border-width: 1;
-    -fx-padding: 2;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.4), 12, 0, 0, 4);
 }

@@ -39,6 +39,17 @@ public class DatabaseConnection {
                 }
             }
 
+            // Migration: databases created before the invoice_id column existed
+            // won't have it, since CREATE TABLE IF NOT EXISTS is a no-op on an
+            // existing table. Add it defensively; SQLite has no
+            // "ADD COLUMN IF NOT EXISTS", so on every subsequent launch this
+            // will throw "duplicate column name" - which we deliberately ignore.
+            try {
+                stmt.execute("ALTER TABLE time_entries ADD COLUMN invoice_id INTEGER DEFAULT NULL REFERENCES invoices(id) ON DELETE SET NULL");
+            } catch (SQLException alreadyExists) {
+                // Column already present from a prior run - expected after the first migration.
+            }
+
             initialized = true;
         } catch (SQLException | IOException e) {
             throw new RuntimeException("Failed to initialize database", e);

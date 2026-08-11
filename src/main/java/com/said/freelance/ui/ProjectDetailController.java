@@ -112,13 +112,26 @@ public class ProjectDetailController {
         projectNameField.setText(project.getName());
         statusComboBox.setValue(project.getStatus());
         descriptionArea.setText(project.getDescription());
-        
+
+        // client_id of 0 means the FK resolved to SQL NULL (ON DELETE SET NULL
+        // fired because the original client was deleted) - there's nothing to select.
+        if (project.getClientId() <= 0) {
+            clientComboBox.getSelectionModel().clearSelection();
+            return;
+        }
+
         // Select the correct client in the ComboBox
+        boolean found = false;
         for (Client c : clientComboBox.getItems()) {
             if (c.getId() == project.getClientId()) {
                 clientComboBox.getSelectionModel().select(c);
+                found = true;
                 break;
             }
+        }
+        if (!found) {
+            // Defensive: client_id points at a client no longer in the loaded list.
+            clientComboBox.getSelectionModel().clearSelection();
         }
     }
 

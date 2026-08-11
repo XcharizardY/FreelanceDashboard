@@ -6,6 +6,7 @@ import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.image.Image;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 
@@ -20,7 +21,11 @@ public class Main extends Application {
 
             Parent root = FXMLLoader.load(getClass().getResource("/fxml/dashboard.fxml"));
             Scene scene = new Scene(root, 1080, 720);
-            
+
+            // Brand the taskbar/window icon with the app's logo asset instead
+            // of falling back to the default Java icon.
+            primaryStage.getIcons().add(new Image(getClass().getResourceAsStream("/logo.png")));
+
             // Remove the default Windows Title Bar
             primaryStage.initStyle(StageStyle.UNDECORATED);
             

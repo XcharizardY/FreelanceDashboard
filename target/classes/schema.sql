@@ -20,7 +20,9 @@ CREATE TABLE IF NOT EXISTS time_entries (
     task_description TEXT,
     duration_hours REAL NOT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY(project_id) REFERENCES projects(id) ON DELETE CASCADE
+    invoice_id INTEGER DEFAULT NULL,
+    FOREIGN KEY(project_id) REFERENCES projects(id) ON DELETE CASCADE,
+    FOREIGN KEY(invoice_id) REFERENCES invoices(id) ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS invoices (

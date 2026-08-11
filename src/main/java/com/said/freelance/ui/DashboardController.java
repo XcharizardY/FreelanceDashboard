@@ -9,6 +9,8 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.layout.AnchorPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
@@ -17,7 +19,11 @@ import java.io.IOException;
 
 public class DashboardController {
 
+    private static final javafx.css.PseudoClass DARK_BRAND = javafx.css.PseudoClass.getPseudoClass("dark-brand");
+
+    @FXML private AnchorPane rootPane;
     @FXML private VBox sidebar;
+    @FXML private HBox dragRegion;
     @FXML private Button btnMinimize;
     @FXML private Button btnMaximize;
     @FXML private Button btnClose;
@@ -40,6 +46,10 @@ public class DashboardController {
     public void initialize() {
         setupWindowControls();
 
+        // Matches the PrimerDark set in Main.start() - keeps the branded dark
+        // palette active from first paint instead of waiting for a toggle.
+        rootPane.pseudoClassStateChanged(DARK_BRAND, isDarkTheme);
+
         btnHome.setOnAction(e -> loadView("/fxml/home.fxml"));
         btnClients.setOnAction(e -> loadView("/fxml/clients.fxml"));
         btnProjects.setOnAction(e -> loadView("/fxml/project-detail.fxml"));
@@ -59,25 +69,33 @@ public class DashboardController {
             Application.setUserAgentStylesheet(isDarkTheme ? 
                 new PrimerDark().getUserAgentStylesheet() : 
                 new PrimerLight().getUserAgentStylesheet());
+            rootPane.pseudoClassStateChanged(DARK_BRAND, isDarkTheme);
         });
     }
 
     private void setupWindowControls() {
-        sidebar.setOnMousePressed(event -> {
-            xOffset = event.getSceneX();
-            yOffset = event.getSceneY();
-        });
-        sidebar.setOnMouseDragged(event -> {
-            Stage stage = (Stage) sidebar.getScene().getWindow();
-            stage.setX(event.getScreenX() - xOffset);
-            stage.setY(event.getScreenY() - yOffset);
-        });
+        // Bind the same drag behavior to both the sidebar and the dedicated
+        // top drag strip, so dragging isn't restricted to just the sidebar.
+        makeDraggable(sidebar);
+        makeDraggable(dragRegion);
 
         btnClose.setOnAction(e -> ((Stage) btnClose.getScene().getWindow()).close());
         btnMinimize.setOnAction(e -> ((Stage) btnMinimize.getScene().getWindow()).setIconified(true));
         btnMaximize.setOnAction(e -> {
             Stage stage = (Stage) btnMaximize.getScene().getWindow();
             stage.setMaximized(!stage.isMaximized());
+        });
+    }
+
+    private void makeDraggable(javafx.scene.Node node) {
+        node.setOnMousePressed(event -> {
+            xOffset = event.getSceneX();
+            yOffset = event.getSceneY();
+        });
+        node.setOnMouseDragged(event -> {
+            Stage stage = (Stage) node.getScene().getWindow();
+            stage.setX(event.getScreenX() - xOffset);
+            stage.setY(event.getScreenY() - yOffset);
         });
     }
 
