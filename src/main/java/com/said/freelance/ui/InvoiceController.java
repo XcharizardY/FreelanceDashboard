@@ -8,6 +8,7 @@ import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.GridPane;
@@ -122,6 +123,8 @@ public class InvoiceController {
             private final HBox pane = new HBox(8, btnPaid, btnDelete);
 
             {
+                pane.setAlignment(Pos.CENTER);
+                setAlignment(Pos.CENTER);
                 btnPaid.getStyleClass().add("btn-secondary");
                 btnDelete.getStyleClass().add("btn-danger");
 

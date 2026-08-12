@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
 
 <VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.said.freelance.ui.ProjectDetailController">
     
@@ -20,6 +21,9 @@
 
         <!-- Right: Editor -->
         <VBox styleClass="form-panel" HBox.hgrow="ALWAYS">
+            <HBox.margin>
+                <Insets top="0" right="32" bottom="0" left="0" />
+            </HBox.margin>
             <Label text="Project Details" styleClass="form-section-title"/>
             
             <VBox spacing="15" VBox.vgrow="ALWAYS">

@@ -10,6 +10,8 @@ import javafx.scene.image.Image;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 
+import java.net.URL;
+
 public class Main extends Application {
 
     @Override
@@ -23,8 +25,15 @@ public class Main extends Application {
             Scene scene = new Scene(root, 1080, 720);
 
             // Brand the taskbar/window icon with the app's logo asset instead
-            // of falling back to the default Java icon.
-            primaryStage.getIcons().add(new Image(getClass().getResourceAsStream("/logo.png")));
+            // of falling back to the default Java icon. Guarded defensively:
+            // a missing/unresolvable icon resource should never take down the
+            // whole application - worst case is just no custom icon.
+            URL iconUrl = getClass().getResource("/logo.png");
+            if (iconUrl != null) {
+                primaryStage.getIcons().add(new Image(iconUrl.toExternalForm()));
+            } else {
+                System.err.println("Warning: /logo.png not found on classpath - using default window icon.");
+            }
 
             // Remove the default Windows Title Bar
             primaryStage.initStyle(StageStyle.UNDECORATED);

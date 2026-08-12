@@ -11,7 +11,7 @@
     <HBox AnchorPane.topAnchor="0.0" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0">
         
         <!-- SIDEBAR (Acts as the window drag handle) -->
-        <VBox fx:id="sidebar" prefWidth="250.0" styleClass="sidebar">
+        <VBox fx:id="sidebar" prefWidth="250.0" minWidth="250.0" maxWidth="250.0" HBox.hgrow="NEVER" styleClass="sidebar">
             <HBox alignment="CENTER_LEFT" spacing="12.0" style="-fx-padding: 20 0 25 12;">
                 <ImageView fitWidth="32.0" fitHeight="32.0" preserveRatio="true" smooth="true">
                     <image>

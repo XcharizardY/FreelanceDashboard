@@ -2,6 +2,7 @@
 
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
 
 <VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.said.freelance.ui.TimeTrackerController">
     
@@ -11,6 +12,9 @@
     </VBox>
     
     <VBox styleClass="form-panel">
+        <VBox.margin>
+            <Insets top="0" right="32" bottom="0" left="32" />
+        </VBox.margin>
         <Label text="New Time Entry" styleClass="form-section-title"/>
         <HBox spacing="15.0" alignment="BOTTOM_CENTER">
             <VBox styleClass="field-group" HBox.hgrow="SOMETIMES" prefWidth="250.0" spacing="6.0">
@@ -29,7 +33,7 @@
 
     <VBox VBox.vgrow="ALWAYS" styleClass="table-container">
         <Label text="RECENT ENTRIES" styleClass="table-heading"/>
-        <TableView fx:id="timeTable" VBox.vgrow="ALWAYS">
+        <TableView fx:id="timeTable" styleClass="table-view" VBox.vgrow="ALWAYS">
             <columns>
                 <TableColumn fx:id="entryProjectCol" text="Project" prefWidth="200.0"/>
                 <TableColumn fx:id="entryTaskCol" text="Task Description" prefWidth="350.0"/>
