@@ -36,6 +36,7 @@ public class ClientListController {
         emailCol.setCellValueFactory(new PropertyValueFactory<>("email"));
         companyCol.setCellValueFactory(new PropertyValueFactory<>("company"));
         setupActionsColumn();
+        clientTable.setPlaceholder(new Label("No clients yet — add your first one with the button above."));
         loadClients();
     }
 
@@ -106,7 +107,7 @@ public class ClientListController {
                 pstmt.setString(3, data.company());
                 pstmt.executeUpdate();
             } catch (SQLException e) {
-                showError("Could not create client", e.getMessage());
+                showError("Could not create client", sanitizeSqlError(e));
                 return;
             }
         } else {
@@ -119,7 +120,7 @@ public class ClientListController {
                 pstmt.setInt(4, existing.getId());
                 pstmt.executeUpdate();
             } catch (SQLException e) {
-                showError("Could not update client", e.getMessage());
+                showError("Could not update client", sanitizeSqlError(e));
                 return;
             }
         }
@@ -130,6 +131,7 @@ public class ClientListController {
         Dialog<ClientForm> dialog = new Dialog<>();
         dialog.setTitle(existing == null ? "New Client" : "Edit Client");
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        com.said.freelance.util.UIUtils.applyTheme(dialog.getDialogPane());
 
         TextField nameField = new TextField(existing != null ? existing.getName() : "");
         TextField emailField = new TextField(existing != null ? existing.getEmail() : "");
@@ -148,9 +150,21 @@ public class ClientListController {
         dialog.getDialogPane().setContent(grid);
 
         Button okButton = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
+        okButton.getStyleClass().addAll("button", "accent");
         okButton.setDisable(nameField.getText().trim().isEmpty());
         nameField.textProperty().addListener((obs, old, val) ->
             okButton.setDisable(val == null || val.trim().isEmpty()));
+
+        // Block the dialog from closing on an invalid email instead of
+        // silently accepting anything - consuming the ActionEvent here
+        // prevents Dialog's default close-on-OK behavior.
+        okButton.addEventFilter(ActionEvent.ACTION, event -> {
+            String email = emailField.getText().trim();
+            if (!email.isEmpty() && !email.matches("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
+                showError("Validation Error", "Please enter a valid email address, or leave it blank.");
+                event.consume();
+            }
+        });
 
         dialog.setResultConverter(button -> {
             if (button != ButtonType.OK) return null;
@@ -163,10 +177,9 @@ public class ClientListController {
     }
 
     private void deleteClient(Client client) {
-        Alert alert = new Alert(Alert.AlertType.CONFIRMATION,
-            "Delete client " + client.getName() + "?", ButtonType.YES, ButtonType.NO);
-        Optional<ButtonType> result = alert.showAndWait();
-        if (result.isEmpty() || result.get() != ButtonType.YES) return;
+        boolean confirmed = com.said.freelance.util.UIUtils.showConfirmation(
+            "Confirm Delete", "Delete client " + client.getName() + "?");
+        if (!confirmed) return;
 
         String query = "DELETE FROM clients WHERE id = ?";
         try (Connection conn = DatabaseConnection.getConnection();
@@ -186,11 +199,24 @@ public class ClientListController {
     }
 
     private void showError(String title, String message) {
-        Alert alert = new Alert(Alert.AlertType.ERROR);
-        alert.setTitle(title);
-        alert.setHeaderText(null);
-        alert.setContentText(message);
-        alert.showAndWait();
+        com.said.freelance.util.UIUtils.showError(title, message);
+    }
+
+    /**
+     * Turns a raw SQLException message (which can leak SQLite's exact
+     * constraint/column wording) into something a user can actually act on.
+     * Only string-matches on "UNIQUE" since that's the specific constraint
+     * this table can trigger (clients.name/email aren't unique-constrained
+     * currently, but this stays generically safe if that changes) - falls
+     * back to a generic message for anything else rather than guessing at
+     * other SQLite wording.
+     */
+    private String sanitizeSqlError(SQLException e) {
+        String msg = e.getMessage();
+        if (msg != null && msg.contains("UNIQUE")) {
+            return "A client with this information already exists.";
+        }
+        return "An unexpected database error occurred. Please try again.";
     }
 
     private record ClientForm(String name, String email, String company) {}

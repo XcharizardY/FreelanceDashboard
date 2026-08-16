@@ -12,15 +12,16 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.Optional;
 
 public class ProjectDetailController {
 
     // --- UI Components ---
     @FXML private ListView<Project> projectListView;
     @FXML private TextField projectNameField;
-    @FXML private ComboBox<Client> clientComboBox;
-    @FXML private ComboBox<String> statusComboBox;
+    @FXML private Button clientComboBox;
+    @FXML private Button statusComboBox;
+    @FXML private TextField estimatedHoursField;
+    @FXML private Label hoursProgressLabel;
     @FXML private TextArea descriptionArea;
 
     // --- Data Models ---
@@ -30,8 +31,13 @@ public class ProjectDetailController {
 
     @FXML
     public void initialize() {
-        // 1. Initialize Combo Boxes
-        statusComboBox.setItems(FXCollections.observableArrayList("Draft", "Active", "Completed", "On Hold", "Cancelled"));
+        // 1. Initialize dropdowns (MenuButton-based - see UIUtils.populateDropdown
+        // for why this isn't a ComboBox)
+        com.said.freelance.util.UIUtils.populateDropdown(
+            statusComboBox,
+            java.util.List.of("Draft", "Active", "Completed", "On Hold", "Cancelled"),
+            s -> s, null, s -> {}
+        );
         
         // 2. Load Data from SQLite
         loadClients();
@@ -45,6 +51,7 @@ public class ProjectDetailController {
         });
 
         // 4. Custom List Cell Factory to show Project Names instead of memory addresses
+        projectListView.setPlaceholder(new Label("No projects yet — click New to create one."));
         projectListView.setCellFactory(param -> new ListCell<Project>() {
             @Override
             protected void updateItem(Project project, boolean empty) {
@@ -67,12 +74,14 @@ public class ProjectDetailController {
              ResultSet rs = pstmt.executeQuery()) {
             
             while (rs.next()) {
+                Double estHours = rs.getObject("estimated_hours") != null ? rs.getDouble("estimated_hours") : null;
                 Project p = new Project(
                     rs.getInt("id"),
                     rs.getString("name"),
                     rs.getInt("client_id"),
                     rs.getString("status"),
-                    rs.getString("description")
+                    rs.getString("description"),
+                    estHours
                 );
                 projectList.add(p);
             }
@@ -100,7 +109,7 @@ public class ProjectDetailController {
                 );
                 clientList.add(c);
             }
-            clientComboBox.setItems(clientList);
+            com.said.freelance.util.UIUtils.populateDropdown(clientComboBox, clientList, Client::getName, null, c -> {});
             
         } catch (SQLException e) {
             showError("Could not load clients", e.getMessage());
@@ -110,28 +119,77 @@ public class ProjectDetailController {
     private void populateForm(Project project) {
         this.currentProject = project;
         projectNameField.setText(project.getName());
-        statusComboBox.setValue(project.getStatus());
+        estimatedHoursField.setText(project.getEstimatedHours() != null ? formatHours(project.getEstimatedHours()) : "");
         descriptionArea.setText(project.getDescription());
+        updateHoursProgress(project);
+
+        String status = project.getStatus();
+        statusComboBox.setText(status != null ? status : "Select...");
+        statusComboBox.setUserData(status);
 
         // client_id of 0 means the FK resolved to SQL NULL (ON DELETE SET NULL
         // fired because the original client was deleted) - there's nothing to select.
         if (project.getClientId() <= 0) {
-            clientComboBox.getSelectionModel().clearSelection();
+            com.said.freelance.util.UIUtils.clearDropdown(clientComboBox);
             return;
         }
 
-        // Select the correct client in the ComboBox
-        boolean found = false;
-        for (Client c : clientComboBox.getItems()) {
+        // Select the correct client in the dropdown
+        Client match = null;
+        for (Client c : clientList) {
             if (c.getId() == project.getClientId()) {
-                clientComboBox.getSelectionModel().select(c);
-                found = true;
+                match = c;
                 break;
             }
         }
-        if (!found) {
+        if (match != null) {
+            clientComboBox.setText(match.getName());
+            clientComboBox.setUserData(match);
+        } else {
             // Defensive: client_id points at a client no longer in the loaded list.
-            clientComboBox.getSelectionModel().clearSelection();
+            com.said.freelance.util.UIUtils.clearDropdown(clientComboBox);
+        }
+    }
+
+    private String formatHours(double hours) {
+        return hours == Math.floor(hours) ? String.valueOf((int) hours) : String.valueOf(hours);
+    }
+
+    /**
+     * Shows tracked-vs-estimated hours for the selected project, so you can
+     * see at a glance whether a project is running over its budget.
+     */
+    private void updateHoursProgress(Project project) {
+        double tracked = getTrackedHoursForProject(project.getId());
+        Double estimated = project.getEstimatedHours();
+
+        if (estimated == null || estimated <= 0) {
+            hoursProgressLabel.setText(String.format("Tracked: %.1f hrs (no estimate set)", tracked));
+            hoursProgressLabel.getStyleClass().remove("hours-over-budget");
+            return;
+        }
+
+        double pct = (tracked / estimated) * 100.0;
+        hoursProgressLabel.setText(String.format("Tracked: %.1f / %.1f hrs (%.0f%%)", tracked, estimated, pct));
+        if (tracked > estimated) {
+            if (!hoursProgressLabel.getStyleClass().contains("hours-over-budget")) {
+                hoursProgressLabel.getStyleClass().add("hours-over-budget");
+            }
+        } else {
+            hoursProgressLabel.getStyleClass().remove("hours-over-budget");
+        }
+    }
+
+    private double getTrackedHoursForProject(int projectId) {
+        String query = "SELECT COALESCE(SUM(duration_hours), 0) FROM time_entries WHERE project_id = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(query)) {
+            pstmt.setInt(1, projectId);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                return rs.next() ? rs.getDouble(1) : 0;
+            }
+        } catch (SQLException e) {
+            return 0;
         }
     }
 
@@ -140,8 +198,10 @@ public class ProjectDetailController {
         currentProject = null;
         projectListView.getSelectionModel().clearSelection();
         projectNameField.clear();
-        statusComboBox.getSelectionModel().clearSelection();
-        clientComboBox.getSelectionModel().clearSelection();
+        com.said.freelance.util.UIUtils.clearDropdown(statusComboBox);
+        com.said.freelance.util.UIUtils.clearDropdown(clientComboBox);
+        estimatedHoursField.clear();
+        hoursProgressLabel.setText("");
         descriptionArea.clear();
         projectNameField.requestFocus();
     }
@@ -149,18 +209,28 @@ public class ProjectDetailController {
     @FXML
     private void handleSave(ActionEvent event) {
         String name = projectNameField.getText();
-        String status = statusComboBox.getValue();
+        String status = com.said.freelance.util.UIUtils.<String>getDropdownValue(statusComboBox);
         String desc = descriptionArea.getText();
-        Client selectedClient = clientComboBox.getValue();
+        Client selectedClient = com.said.freelance.util.UIUtils.getDropdownValue(clientComboBox);
 
         if (name == null || name.isEmpty() || selectedClient == null) {
             showError("Validation Error", "Project name and client are required.");
             return;
         }
 
+        Double estimatedHours = parseEstimatedHours(estimatedHoursField.getText());
+        if (estimatedHoursField.getText() != null && !estimatedHoursField.getText().isBlank() && estimatedHours == null) {
+            showError("Validation Error", "Estimated hours must be a number.");
+            return;
+        }
+        if (estimatedHours != null && estimatedHours < 0) {
+            showError("Validation Error", "Estimated hours cannot be negative.");
+            return;
+        }
+
         if (currentProject == null) {
             // INSERT new project
-            String query = "INSERT INTO projects (name, client_id, status, description) VALUES (?, ?, ?, ?)";
+            String query = "INSERT INTO projects (name, client_id, status, description, estimated_hours) VALUES (?, ?, ?, ?, ?)";
             try (Connection conn = DatabaseConnection.getConnection();
                  PreparedStatement pstmt = conn.prepareStatement(query)) {
                 
@@ -168,6 +238,7 @@ public class ProjectDetailController {
                 pstmt.setInt(2, selectedClient.getId());
                 pstmt.setString(3, status != null ? status : "Draft");
                 pstmt.setString(4, desc);
+                if (estimatedHours != null) pstmt.setDouble(5, estimatedHours); else pstmt.setNull(5, java.sql.Types.REAL);
                 pstmt.executeUpdate();
                 
             } catch (SQLException e) {
@@ -176,7 +247,7 @@ public class ProjectDetailController {
             }
         } else {
             // UPDATE existing project
-            String query = "UPDATE projects SET name = ?, client_id = ?, status = ?, description = ? WHERE id = ?";
+            String query = "UPDATE projects SET name = ?, client_id = ?, status = ?, description = ?, estimated_hours = ? WHERE id = ?";
             try (Connection conn = DatabaseConnection.getConnection();
                  PreparedStatement pstmt = conn.prepareStatement(query)) {
                 
@@ -184,7 +255,8 @@ public class ProjectDetailController {
                 pstmt.setInt(2, selectedClient.getId());
                 pstmt.setString(3, status);
                 pstmt.setString(4, desc);
-                pstmt.setInt(5, currentProject.getId());
+                if (estimatedHours != null) pstmt.setDouble(5, estimatedHours); else pstmt.setNull(5, java.sql.Types.REAL);
+                pstmt.setInt(6, currentProject.getId());
                 pstmt.executeUpdate();
                 
             } catch (SQLException e) {
@@ -197,14 +269,22 @@ public class ProjectDetailController {
         loadProjects();
     }
 
+    private Double parseEstimatedHours(String text) {
+        if (text == null || text.isBlank()) return null;
+        try {
+            return Double.parseDouble(text.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
     @FXML
     private void handleDelete(ActionEvent event) {
         if (currentProject == null) return;
 
-        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
-            "Delete project \"" + currentProject.getName() + "\"?", ButtonType.YES, ButtonType.NO);
-        Optional<ButtonType> result = confirm.showAndWait();
-        if (result.isEmpty() || result.get() != ButtonType.YES) return;
+        boolean confirmed = com.said.freelance.util.UIUtils.showConfirmation(
+            "Confirm Delete", "Delete project \"" + currentProject.getName() + "\"?");
+        if (!confirmed) return;
 
         String query = "DELETE FROM projects WHERE id = ?";
         try (Connection conn = DatabaseConnection.getConnection();
@@ -222,10 +302,6 @@ public class ProjectDetailController {
     }
 
     private void showError(String title, String message) {
-        Alert alert = new Alert(Alert.AlertType.ERROR);
-        alert.setTitle(title);
-        alert.setHeaderText(null);
-        alert.setContentText(message);
-        alert.showAndWait();
+        com.said.freelance.util.UIUtils.showError(title, message);
     }
 }

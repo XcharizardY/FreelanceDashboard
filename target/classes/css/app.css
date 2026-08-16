@@ -7,6 +7,13 @@
     -color-accent-fg: #FFFFFF;
     -color-accent-subtle: rgba(127, 0, 2, 0.25);
 
+    /* JavaFX/AtlantaFX's default keyboard-focus ring is blue and was never
+       overridden, so any control that had focus at the moment of a
+       screenshot (e.g. right after clicking "+ Create Invoice") showed a
+       jarring blue outline unrelated to the red branding everywhere else. */
+    -fx-focus-color: -color-accent-emphasis;
+    -fx-faint-focus-color: rgba(127, 0, 2, 0.25);
+
     -fx-font-family: "Segoe UI", -apple-system, sans-serif;
 }
 
@@ -154,6 +161,21 @@
     -fx-font-weight: bold;
 }
 
+/* Layout wrapper classes used inside form-panel - these were referenced in
+   project-detail.fxml (and time-tracker.fxml relies on inline spacing
+   instead) but never defined, so labels sat flush against their fields and
+   the Client/Status columns and Delete/Save buttons had zero gap. */
+.field-group {
+    -fx-spacing: 6;
+}
+.form-row {
+    -fx-spacing: 15;
+}
+.form-actions {
+    -fx-spacing: 10;
+    -fx-padding: 16 0 0 0;
+}
+
 .field-label {
     -fx-text-fill: -color-fg-muted;
     -fx-font-size: 11px;
@@ -169,11 +191,43 @@
     -fx-border-width: 1;
     -fx-padding: 9 12;
     -fx-font-size: 13px;
+    /* Fixed height so a ComboBox and a TextField placed side by side (e.g.
+       Project + Task Description, or Client + Status + Estimated Hours)
+       always render at the same size, regardless of each control's own
+       internal layout (a ComboBox has an extra arrow-button region a plain
+       TextField doesn't, which otherwise makes it a few px taller). */
+    -fx-pref-height: 38;
+    -fx-min-height: 38;
+}
+
+/* Dropdowns are now plain Buttons (see UIUtils.populateDropdown) - Button
+   defaults to centered text, but a dropdown reads better with the value on
+   the left and the arrow indicator on the right, matching every text field
+   next to it and matching how selects/dropdowns conventionally look. */
+.combo-box {
+    -fx-alignment: CENTER_LEFT;
+    -fx-graphic-text-gap: 8;
+}
+.combo-box .dropdown-arrow-indicator {
+    -fx-text-fill: -color-fg-muted;
+    -fx-font-size: 10px;
 }
 
 .text-field:focused, .combo-box:focused {
     -fx-border-color: -color-accent-emphasis;
 }
+
+/* Dead code removed: this block used to force text visibility on
+   ComboBox's internal display via ".combo-box .list-cell"/".combo-box
+   .label"/".combo-box > .arrow-button" selectors (with !important) - none
+   of which ever actually fixed ComboBox. Now that every dropdown in the
+   app is built from MenuButton instead (see UIUtils.populateDropdown),
+   this block was actively harmful: MenuButton also carries the
+   "combo-box" style class to reuse the box/border look, so these leftover
+   ComboBox-specific hacks - especially the !important one touching
+   ".combo-box .label" - were very likely overriding MenuButton's own
+   internal label text-fill, which is exactly what a plain MenuButton
+   needs to show its text at all. */
 
 .text-area {
     -fx-background-color: transparent;
@@ -201,6 +255,18 @@
    were rendering as full-size unstyled default buttons, which is what
    overflowed the Invoices table's Actions column.
    ========================================================================== */
+.btn-secondary,
+.btn-danger,
+.button.accent {
+    /* Fixed height so secondary/danger buttons (our own padding) and accent
+       buttons (AtlantaFX's own built-in padding) always render at the same
+       size next to each other - e.g. Delete vs Save Changes - instead of
+       each style's own default sizing producing a visible mismatch. */
+    -fx-pref-height: 32;
+    -fx-min-height: 32;
+    -fx-max-height: 32;
+}
+
 .btn-secondary,
 .btn-danger {
     -fx-background-radius: 6;
@@ -304,6 +370,12 @@
    actually reached it. Its own opaque inner background was being painted
    flush/square on top of the outer rounded background, which is why all
    four corners looked square despite the styleClass="table-view" on it.
+
+   IMPORTANT: every rule below is scoped with the ".list-view" ancestor
+   (descendant selector), not bare ".list-cell" - a ComboBox also renders
+   its closed display box internally as a ListCell carrying the exact same
+   ".list-cell" class, so an unscoped rule here was bleeding this styling
+   (including the reddish ":selected" tint) into every ComboBox in the app.
    ========================================================================== */
 .list-view {
     -fx-background-color: -color-bg-default;
@@ -319,7 +391,7 @@
     -fx-background-color: transparent;
     -fx-background-radius: 12;
 }
-.list-cell {
+.list-view .list-cell {
     -fx-background-color: transparent;
     -fx-text-fill: -color-fg-default;
     -fx-padding: 10 14;
@@ -327,16 +399,20 @@
     -fx-border-width: 0 0 1 0;
     -fx-font-size: 13px;
 }
-.list-cell:filled:hover {
+.list-view .list-cell:filled:hover {
     -fx-background-color: -color-bg-subtle;
 }
-.list-cell:filled:selected {
+.list-view .list-cell:filled:selected {
     -fx-background-color: -color-accent-subtle;
     -fx-text-fill: -color-accent-emphasis;
 }
-.list-cell:empty {
+.list-view .list-cell:empty {
     -fx-background-color: transparent;
     -fx-border-width: 0;
+}
+
+.hours-over-budget {
+    -fx-text-fill: -color-danger-fg;
 }
 
 /* ==========================================================================

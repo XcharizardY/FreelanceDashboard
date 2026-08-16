@@ -25,7 +25,7 @@ import java.time.temporal.ChronoUnit;
 public class TimeTrackerController {
 
     // --- UI Components ---
-    @FXML private ComboBox<Project> projectComboBox;
+    @FXML private Button projectComboBox;
     @FXML private TextField taskDescField;
     @FXML private Button startStopBtn;
 
@@ -51,23 +51,12 @@ public class TimeTrackerController {
         entryDurationCol.setCellValueFactory(new PropertyValueFactory<>("durationFormatted"));
         entryDateCol.setCellValueFactory(new PropertyValueFactory<>("dateFormatted"));
 
-        // 2. Setup Project ComboBox to display project names
-        projectComboBox.setCellFactory(param -> new ListCell<Project>() {
-            @Override
-            protected void updateItem(Project project, boolean empty) {
-                super.updateItem(project, empty);
-                setText((empty || project == null) ? null : project.getName());
-            }
-        });
-        projectComboBox.setButtonCell(new ListCell<Project>() {
-            @Override
-            protected void updateItem(Project project, boolean empty) {
-                super.updateItem(project, empty);
-                setText((empty || project == null) ? null : project.getName());
-            }
-        });
+        // 2. Project dropdown is populated once projects load below (see
+        // loadActiveProjects) - MenuButton-based, see UIUtils.populateDropdown
+        // for why this isn't a ComboBox.
 
         // 3. Load Initial Data
+        timeTable.setPlaceholder(new Label("No time entries yet — start a timer above to log your first one."));
         loadActiveProjects();
         loadRecentEntries();
     }
@@ -82,15 +71,17 @@ public class TimeTrackerController {
              ResultSet rs = pstmt.executeQuery()) {
             
             while (rs.next()) {
+                Double estHours = rs.getObject("estimated_hours") != null ? rs.getDouble("estimated_hours") : null;
                 activeProjects.add(new Project(
                     rs.getInt("id"),
                     rs.getString("name"),
                     rs.getInt("client_id"),
                     rs.getString("status"),
-                    rs.getString("description")
+                    rs.getString("description"),
+                    estHours
                 ));
             }
-            projectComboBox.setItems(activeProjects);
+            com.said.freelance.util.UIUtils.populateDropdown(projectComboBox, activeProjects, Project::getName, null, p -> {});
             
         } catch (SQLException e) {
             showError("Could not load active projects", e.getMessage());
@@ -131,9 +122,9 @@ public class TimeTrackerController {
     private void handleStartStop(ActionEvent event) {
         if (!isTracking) {
             // Validation
-            if (projectComboBox.getValue() == null) {
-                Alert alert = new Alert(Alert.AlertType.WARNING, "Please select a project.", ButtonType.OK);
-                alert.showAndWait();
+            Project selected = com.said.freelance.util.UIUtils.getDropdownValue(projectComboBox);
+            if (selected == null) {
+                com.said.freelance.util.UIUtils.showWarning("Validation", "Please select a project.");
                 return;
             }
 
@@ -186,8 +177,18 @@ public class TimeTrackerController {
     }
 
     private void saveTimeEntry(double hoursWorked) {
-        Project selectedProject = projectComboBox.getValue();
+        Project selectedProject = com.said.freelance.util.UIUtils.getDropdownValue(projectComboBox);
         String task = taskDescField.getText();
+        // NOTE: deliberately local time, not UTC, despite the schema's
+        // CURRENT_TIMESTAMP default being UTC-evaluated. Tried switching
+        // this to UTC for consistency, but TimeEntry.getDateFormatted()
+        // just takes the raw stored string's first 10 characters with no
+        // timezone conversion back to local for display - so UTC storage
+        // would make late-night entries show under the wrong calendar date
+        // in the Recent Entries table. That's a real, visible regression
+        // for a benefit that's purely theoretical: nothing in this app
+        // ever relies on the schema default, since every insert already
+        // supplies its own timestamp explicitly.
         String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
 
         String query = "INSERT INTO time_entries (project_id, task_description, duration_hours, created_at) VALUES (?, ?, ?, ?)";
@@ -196,7 +197,7 @@ public class TimeTrackerController {
              PreparedStatement pstmt = conn.prepareStatement(query)) {
             
             pstmt.setInt(1, selectedProject.getId());
-            pstmt.setString(2, task != null ? task : "General Work");
+            pstmt.setString(2, (task == null || task.isBlank()) ? "General Work" : task);
             pstmt.setDouble(3, hoursWorked);
             pstmt.setString(4, timestamp);
             pstmt.executeUpdate();
@@ -210,10 +211,6 @@ public class TimeTrackerController {
     }
 
     private void showError(String title, String message) {
-        Alert alert = new Alert(Alert.AlertType.ERROR);
-        alert.setTitle(title);
-        alert.setHeaderText(null);
-        alert.setContentText(message);
-        alert.showAndWait();
+        com.said.freelance.util.UIUtils.showError(title, message);
     }
 }

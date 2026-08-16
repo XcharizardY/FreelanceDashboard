@@ -38,6 +38,10 @@ public class HomeController {
         if (hoursCol != null) hoursCol.setCellValueFactory(new PropertyValueFactory<>("durationFormatted"));
         if (dateCol != null) dateCol.setCellValueFactory(new PropertyValueFactory<>("dateFormatted"));
 
+        if (recentActivityTable != null) {
+            recentActivityTable.setPlaceholder(new Label("No activity yet — log time from the Time Tracker to see it here."));
+        }
+
         loadMetrics();
         loadChartData();
         loadRecentActivity();

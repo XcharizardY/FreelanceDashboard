@@ -35,14 +35,20 @@
                 <HBox styleClass="form-row">
                     <VBox styleClass="field-group" HBox.hgrow="ALWAYS">
                         <Label text="CLIENT" styleClass="field-label"/>
-                        <ComboBox fx:id="clientComboBox" maxWidth="Infinity" styleClass="combo-box"/>
+                        <Button fx:id="clientComboBox" text="Select..." maxWidth="Infinity" styleClass="combo-box"/>
                     </VBox>
                     <VBox styleClass="field-group" HBox.hgrow="ALWAYS">
                         <Label text="STATUS" styleClass="field-label"/>
-                        <ComboBox fx:id="statusComboBox" maxWidth="Infinity" styleClass="combo-box"/>
+                        <Button fx:id="statusComboBox" text="Select..." maxWidth="Infinity" styleClass="combo-box"/>
+                    </VBox>
+                    <VBox styleClass="field-group" HBox.hgrow="ALWAYS">
+                        <Label text="ESTIMATED HOURS" styleClass="field-label"/>
+                        <TextField fx:id="estimatedHoursField" styleClass="text-field" promptText="e.g. 40"/>
                     </VBox>
                 </HBox>
-                
+
+                <Label fx:id="hoursProgressLabel" styleClass="field-label" text=""/>
+
                 <VBox styleClass="field-group" VBox.vgrow="ALWAYS">
                     <Label text="DESCRIPTION" styleClass="field-label"/>
                     <TextArea fx:id="descriptionArea" styleClass="text-area" wrapText="true" VBox.vgrow="ALWAYS"/>

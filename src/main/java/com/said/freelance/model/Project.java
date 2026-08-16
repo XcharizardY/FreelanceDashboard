@@ -6,13 +6,15 @@ public class Project {
     private int clientId;
     private String status;
     private String description;
+    private Double estimatedHours;
 
-    public Project(int id, String name, int clientId, String status, String description) {
+    public Project(int id, String name, int clientId, String status, String description, Double estimatedHours) {
         this.id = id;
         this.name = name;
         this.clientId = clientId;
         this.status = status;
         this.description = description;
+        this.estimatedHours = estimatedHours;
     }
 
     public int getId() { return id; }
@@ -29,6 +31,9 @@ public class Project {
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+
+    public Double getEstimatedHours() { return estimatedHours; }
+    public void setEstimatedHours(Double estimatedHours) { this.estimatedHours = estimatedHours; }
     
     @Override
     public String toString() {

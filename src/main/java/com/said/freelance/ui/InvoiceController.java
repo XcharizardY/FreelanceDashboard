@@ -9,10 +9,15 @@ import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.print.PrinterJob;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
+import javafx.stage.Window;
 import javafx.util.Callback;
 
 import java.sql.Connection;
@@ -68,6 +73,7 @@ public class InvoiceController {
         });
 
         setupActionsColumn();
+        invoiceTable.setPlaceholder(new Label("No invoices yet — create one with the button above."));
         loadClients();
         loadInvoices();
     }
@@ -119,16 +125,19 @@ public class InvoiceController {
     private void setupActionsColumn() {
         Callback<TableColumn<Invoice, Void>, TableCell<Invoice, Void>> factory = param -> new TableCell<>() {
             private final Button btnPaid = new Button("Mark Paid");
+            private final Button btnPrint = new Button("Print");
             private final Button btnDelete = new Button("Delete");
-            private final HBox pane = new HBox(8, btnPaid, btnDelete);
+            private final HBox pane = new HBox(8, btnPaid, btnPrint, btnDelete);
 
             {
                 pane.setAlignment(Pos.CENTER);
                 setAlignment(Pos.CENTER);
                 btnPaid.getStyleClass().add("btn-secondary");
+                btnPrint.getStyleClass().add("btn-secondary");
                 btnDelete.getStyleClass().add("btn-danger");
 
                 btnPaid.setOnAction(e -> markPaid(getTableView().getItems().get(getIndex())));
+                btnPrint.setOnAction(e -> printInvoice(getTableView().getItems().get(getIndex())));
                 btnDelete.setOnAction(e -> deleteInvoice(getTableView().getItems().get(getIndex())));
             }
 
@@ -160,10 +169,19 @@ public class InvoiceController {
     }
 
     private void deleteInvoice(Invoice invoice) {
-        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
-            "Delete invoice " + invoice.getInvoiceNumber() + "?", ButtonType.YES, ButtonType.NO);
-        Optional<ButtonType> result = confirm.showAndWait();
-        if (result.isEmpty() || result.get() != ButtonType.YES) return;
+        // Paid invoices are the risky case: deleting one sets its time
+        // entries' invoice_id back to NULL (ON DELETE SET NULL), which puts
+        // those hours back in the unbilled pool - they'd then show up again
+        // on the next invoice for this client, effectively re-billing hours
+        // that were already paid for. Deleting a Draft/Sent invoice doesn't
+        // have this risk, since nothing was actually paid yet.
+        String message = "Paid".equalsIgnoreCase(invoice.getStatus())
+            ? "Delete invoice " + invoice.getInvoiceNumber() + "? This invoice is marked Paid - " +
+              "its hours will become unbilled again and may appear on a future invoice for this client."
+            : "Delete invoice " + invoice.getInvoiceNumber() + "?";
+
+        boolean confirmed = com.said.freelance.util.UIUtils.showConfirmation("Confirm Delete", message);
+        if (!confirmed) return;
 
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement("DELETE FROM invoices WHERE id = ?")) {
@@ -185,21 +203,36 @@ public class InvoiceController {
         Dialog<InvoiceForm> dialog = new Dialog<>();
         dialog.setTitle("Create Invoice");
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        com.said.freelance.util.UIUtils.applyTheme(dialog.getDialogPane());
 
-        ComboBox<Client> clientBox = new ComboBox<>(clientList);
+        Button clientBox = new Button();
         clientBox.setMaxWidth(Double.MAX_VALUE);
+        clientBox.getStyleClass().add("combo-box");
         TextField amountField = new TextField();
         DatePicker datePicker = new DatePicker(LocalDate.now());
-        ComboBox<String> statusBox = new ComboBox<>(FXCollections.observableArrayList("Draft", "Sent"));
-        statusBox.setValue("Draft");
+        Button statusBox = new Button();
+        statusBox.setMaxWidth(Double.MAX_VALUE);
+        statusBox.getStyleClass().add("combo-box");
         Label hoursLabel = new Label("Tracked hours: 0.0");
+        Label amountHint = new Label();
+        amountHint.setStyle("-fx-text-fill: -color-danger-fg; -fx-font-size: 11px;");
 
-        clientBox.valueProperty().addListener((obs, old, client) -> {
-            if (client != null) {
-                hoursLabel.setText("Tracked hours: " + String.format("%.1f", getTrackedHours(client.getId())));
+        com.said.freelance.util.UIUtils.populateDropdown(
+            statusBox, java.util.List.of("Draft", "Sent"), s -> s, "Draft", s -> {}
+        );
+
+        Client firstClient = clientList.isEmpty() ? null : clientList.get(0);
+        com.said.freelance.util.UIUtils.populateDropdown(
+            clientBox, clientList, Client::getName, firstClient,
+            client -> {
+                if (client != null) {
+                    hoursLabel.setText("Tracked hours: " + String.format("%.1f", getTrackedHours(client.getId())));
+                }
             }
-        });
-        if (!clientList.isEmpty()) clientBox.getSelectionModel().selectFirst();
+        );
+        if (firstClient != null) {
+            hoursLabel.setText("Tracked hours: " + String.format("%.1f", getTrackedHours(firstClient.getId())));
+        }
 
         GridPane grid = new GridPane();
         grid.setHgap(10);
@@ -209,6 +242,7 @@ public class InvoiceController {
         grid.add(clientBox, 1, 0);
         grid.add(new Label("Amount *"), 0, 1);
         grid.add(amountField, 1, 1);
+        grid.add(amountHint, 1, 5);
         grid.add(new Label("Issue Date"), 0, 2);
         grid.add(datePicker, 1, 2);
         grid.add(new Label("Status"), 0, 3);
@@ -217,23 +251,39 @@ public class InvoiceController {
         dialog.getDialogPane().setContent(grid);
 
         Button okButton = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
+        okButton.getStyleClass().addAll("button", "accent");
         Runnable validate = () -> {
-            boolean valid = clientBox.getValue() != null && parseAmount(amountField.getText()) > 0;
+            Client selected = com.said.freelance.util.UIUtils.getDropdownValue(clientBox);
+            double amount = parseAmount(amountField.getText());
+            boolean valid = selected != null && amount > 0;
             okButton.setDisable(!valid);
+
+            // Explain WHY the OK button is disabled instead of leaving the
+            // user to guess (e.g. typing "$500" silently parses to 0).
+            String text = amountField.getText();
+            if (text != null && !text.isBlank() && amount <= 0) {
+                amountHint.setText("Enter a number only, e.g. 500 - no currency symbols.");
+            } else {
+                amountHint.setText("");
+            }
         };
-        clientBox.valueProperty().addListener((o, a, b) -> validate.run());
+        // Re-validate whenever the client dropdown selection changes too -
+        // populateDropdown's onSelect callback already updates hoursLabel,
+        // so just piggyback validation onto the same text property change.
         amountField.textProperty().addListener((o, a, b) -> validate.run());
+        clientBox.textProperty().addListener((o, a, b) -> validate.run());
         validate.run();
 
         dialog.setResultConverter(button -> {
             if (button != ButtonType.OK) return null;
-            Client client = clientBox.getValue();
+            Client client = com.said.freelance.util.UIUtils.getDropdownValue(clientBox);
             double amount = parseAmount(amountField.getText());
             if (client == null || amount <= 0) return null;
             String date = datePicker.getValue() != null
                 ? datePicker.getValue().format(DateTimeFormatter.ISO_LOCAL_DATE)
                 : LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE);
-            return new InvoiceForm(client.getId(), amount, date, statusBox.getValue());
+            String status = com.said.freelance.util.UIUtils.<String>getDropdownValue(statusBox);
+            return new InvoiceForm(client.getId(), amount, date, status != null ? status : "Draft");
         });
 
         Optional<InvoiceForm> result = dialog.showAndWait();
@@ -262,8 +312,20 @@ public class InvoiceController {
 
             loadInvoices();
         } catch (SQLException e) {
-            showError("Could not create invoice", e.getMessage());
+            showError("Could not create invoice", sanitizeSqlError(e));
         }
+    }
+
+    /**
+     * Turns a raw SQLException message (which can leak SQLite's exact
+     * constraint/column wording) into something a user can actually act on.
+     */
+    private String sanitizeSqlError(SQLException e) {
+        String msg = e.getMessage();
+        if (msg != null && msg.contains("UNIQUE")) {
+            return "An invoice with this number already exists. Please try again.";
+        }
+        return "An unexpected database error occurred. Please try again.";
     }
 
     /**
@@ -303,16 +365,27 @@ public class InvoiceController {
 
     private String generateInvoiceNumber() {
         String prefix = "INV-" + LocalDate.now().getYear() + "-";
-        int next = 1;
-        String query = "SELECT COUNT(*) FROM invoices WHERE invoice_number LIKE ?";
+        int maxSeq = 0;
+        // Find the highest existing sequence number rather than counting
+        // rows - COUNT(*) breaks after any deletion (e.g. delete invoice
+        // #002 of 3, count drops to 2, next generated is "003" which still
+        // exists as invoice #3 - UNIQUE constraint violation).
+        String query = "SELECT invoice_number FROM invoices WHERE invoice_number LIKE ?";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(query)) {
             pstmt.setString(1, prefix + "%");
             try (ResultSet rs = pstmt.executeQuery()) {
-                if (rs.next()) next = rs.getInt(1) + 1;
+                while (rs.next()) {
+                    String num = rs.getString(1);
+                    if (num == null || num.length() <= prefix.length()) continue;
+                    try {
+                        int seq = Integer.parseInt(num.substring(prefix.length()));
+                        if (seq > maxSeq) maxSeq = seq;
+                    } catch (NumberFormatException ignored) {}
+                }
             }
         } catch (SQLException ignored) {}
-        return prefix + String.format("%03d", next);
+        return prefix + String.format("%03d", maxSeq + 1);
     }
 
     private double parseAmount(String text) {
@@ -324,12 +397,61 @@ public class InvoiceController {
         }
     }
 
+    /**
+     * Prints an invoice via the OS print dialog using JavaFX's built-in
+     * PrinterJob - no new dependency needed. On Windows, choosing
+     * "Microsoft Print to PDF" from that dialog saves it as an actual PDF.
+     */
+    private void printInvoice(Invoice invoice) {
+        PrinterJob job = PrinterJob.createPrinterJob();
+        if (job == null) {
+            showError("Could not print", "No printer service is available on this system.");
+            return;
+        }
+
+        Window owner = invoiceTable.getScene() != null ? invoiceTable.getScene().getWindow() : null;
+        boolean proceed = job.showPrintDialog(owner);
+        if (!proceed) return;
+
+        VBox sheet = buildInvoiceSheet(invoice);
+        // Lay it out at the printable page size before rendering.
+        sheet.setPrefWidth(job.getJobSettings().getPageLayout().getPrintableWidth());
+        sheet.applyCss();
+        sheet.layout();
+
+        boolean success = job.printPage(sheet);
+        if (success) {
+            job.endJob();
+        } else {
+            showError("Print failed", "The print job could not be completed.");
+        }
+    }
+
+    private VBox buildInvoiceSheet(Invoice invoice) {
+        Label title = new Label("Freelance OS");
+        title.setFont(Font.font("Segoe UI", FontWeight.BOLD, 22));
+
+        Label invoiceNum = new Label("Invoice " + invoice.getInvoiceNumber());
+        invoiceNum.setFont(Font.font("Segoe UI", FontWeight.BOLD, 16));
+
+        GridPane details = new GridPane();
+        details.setHgap(12);
+        details.setVgap(8);
+        details.setPadding(new Insets(20, 0, 20, 0));
+        details.addRow(0, new Label("Bill To:"), new Label(invoice.getClientName()));
+        details.addRow(1, new Label("Issue Date:"), new Label(invoice.getIssueDate()));
+        details.addRow(2, new Label("Status:"), new Label(invoice.getStatus()));
+        details.addRow(3, new Label("Amount Due:"), new Label(invoice.getAmountFormatted()));
+
+        VBox sheet = new VBox(10, title, invoiceNum, details);
+        sheet.setPadding(new Insets(40));
+        sheet.setStyle("-fx-background-color: white;");
+        title.setStyle("-fx-text-fill: #7F0002;");
+        return sheet;
+    }
+
     private void showError(String title, String message) {
-        Alert alert = new Alert(Alert.AlertType.ERROR);
-        alert.setTitle(title);
-        alert.setHeaderText(null);
-        alert.setContentText(message);
-        alert.showAndWait();
+        com.said.freelance.util.UIUtils.showError(title, message);
     }
 
     private record InvoiceForm(int clientId, double amount, String issueDate, String status) {}

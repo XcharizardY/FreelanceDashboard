@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS projects (
     client_id INTEGER,
     status TEXT DEFAULT 'Draft',
     description TEXT,
+    estimated_hours REAL DEFAULT NULL,
     FOREIGN KEY(client_id) REFERENCES clients(id) ON DELETE SET NULL
 );
 
@@ -32,5 +33,5 @@ CREATE TABLE IF NOT EXISTS invoices (
     amount REAL NOT NULL,
     issue_date DATE NOT NULL,
     status TEXT DEFAULT 'Draft',
-    FOREIGN KEY(client_id) REFERENCES clients(id)
+    FOREIGN KEY(client_id) REFERENCES clients(id) ON DELETE RESTRICT
 );

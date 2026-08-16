@@ -19,7 +19,7 @@
         <HBox spacing="15.0" alignment="BOTTOM_CENTER">
             <VBox styleClass="field-group" HBox.hgrow="SOMETIMES" prefWidth="250.0" spacing="6.0">
                 <Label text="PROJECT" styleClass="field-label"/>
-                <ComboBox fx:id="projectComboBox" maxWidth="Infinity" promptText="Select project..."/>
+                <Button fx:id="projectComboBox" text="Select project..." maxWidth="Infinity" styleClass="combo-box"/>
             </VBox>
             
             <VBox styleClass="field-group" HBox.hgrow="ALWAYS" spacing="6.0">
