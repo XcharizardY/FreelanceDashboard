@@ -25,6 +25,10 @@ public class DatabaseConnection {
              Statement stmt = conn.createStatement()) {
 
             stmt.execute("PRAGMA foreign_keys = ON");
+            // The optional Python Time Inbox writer shares this local file.
+            // Wait briefly for a concurrent write instead of failing a review
+            // or tracker insert immediately with "database is locked".
+            stmt.execute("PRAGMA busy_timeout = 5000");
 
             try (InputStream is = DatabaseConnection.class.getResourceAsStream("/schema.sql")) {
                 if (is == null) {
@@ -34,7 +38,9 @@ public class DatabaseConnection {
                 for (String statement : sql.split(";")) {
                     String trimmed = statement.trim();
                     if (!trimmed.isEmpty()) {
-                        stmt.execute(trimmed);
+                        try (Statement schemaStatement = conn.createStatement()) {
+                            schemaStatement.execute(trimmed);
+                        }
                     }
                 }
             }
@@ -110,6 +116,7 @@ public class DatabaseConnection {
         Connection conn = DriverManager.getConnection(DB_URL);
         try (Statement stmt = conn.createStatement()) {
             stmt.execute("PRAGMA foreign_keys = ON");
+            stmt.execute("PRAGMA busy_timeout = 5000");
         }
         return conn;
     }

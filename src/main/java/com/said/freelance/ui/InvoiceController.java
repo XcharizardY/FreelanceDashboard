@@ -44,31 +44,62 @@ public class InvoiceController {
     @FXML
     public void initialize() {
         invoiceIdCol.setCellValueFactory(new PropertyValueFactory<>("invoiceNumber"));
+        invoiceIdCol.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty ? null : item);
+                // Full number always available on hover, regardless of
+                // whether the column is wide enough to show it in full.
+                setTooltip(empty || item == null ? null : new Tooltip(item));
+            }
+        });
+
         clientCol.setCellValueFactory(new PropertyValueFactory<>("clientName"));
+        clientCol.setCellFactory(column -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty ? null : item);
+                setTooltip(empty || item == null ? null : new Tooltip(item));
+            }
+        });
+
         amountCol.setCellValueFactory(new PropertyValueFactory<>("amountFormatted"));
         dateCol.setCellValueFactory(new PropertyValueFactory<>("issueDate"));
         statusCol.setCellValueFactory(new PropertyValueFactory<>("status"));
 
         statusCol.setCellFactory(column -> new TableCell<>() {
+            // A real pill Label as the cell's graphic, instead of coloring
+            // the raw TableCell - a full-cell background stretches into an
+            // ugly rectangle spanning the entire row height, while a Label
+            // sized to its own text renders as an actual rounded badge.
+            private final Label badge = new Label();
+            {
+                badge.getStyleClass().add("status-badge");
+                setAlignment(Pos.CENTER);
+            }
+
             @Override
             protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
-                getStyleClass().removeAll(
-                    "status-cell-draft", "status-cell-sent", "status-cell-paid",
-                    "status-cell-overdue", "status-cell-cancelled"
-                );
                 if (empty || item == null) {
-                    setText(null);
-                } else {
-                    setText(item);
-                    switch (item.toLowerCase()) {
-                        case "draft" -> getStyleClass().add("status-cell-draft");
-                        case "sent" -> getStyleClass().add("status-cell-sent");
-                        case "paid" -> getStyleClass().add("status-cell-paid");
-                        case "overdue" -> getStyleClass().add("status-cell-overdue");
-                        case "cancelled" -> getStyleClass().add("status-cell-cancelled");
-                    }
+                    setGraphic(null);
+                    return;
                 }
+                badge.setText(item);
+                badge.getStyleClass().removeAll(
+                    "status-badge-draft", "status-badge-sent", "status-badge-paid",
+                    "status-badge-overdue", "status-badge-cancelled"
+                );
+                switch (item.toLowerCase()) {
+                    case "draft" -> badge.getStyleClass().add("status-badge-draft");
+                    case "sent" -> badge.getStyleClass().add("status-badge-sent");
+                    case "paid" -> badge.getStyleClass().add("status-badge-paid");
+                    case "overdue" -> badge.getStyleClass().add("status-badge-overdue");
+                    case "cancelled" -> badge.getStyleClass().add("status-badge-cancelled");
+                }
+                setGraphic(badge);
             }
         });
 

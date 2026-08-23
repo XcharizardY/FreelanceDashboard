@@ -1,6 +1,7 @@
 package com.said.freelance.ui;
 
 import com.said.freelance.dao.DatabaseConnection;
+import com.said.freelance.config.FreelanceSettings;
 import com.said.freelance.model.TimeEntry;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -21,6 +22,8 @@ public class HomeController {
     @FXML private Label revenueLabel;
     @FXML private Label activeProjectsLabel;
     @FXML private Label hoursTrackedLabel;
+    @FXML private Label pipelineValueLabel;
+    @FXML private Label pipelineRateLabel;
 
     @FXML private BarChart<String, Number> revenueChart;
     
@@ -51,6 +54,8 @@ public class HomeController {
         double totalRevenue = 0.0;
         int activeProjects = 0;
         double totalHours = 0.0;
+        double unrealizedPipeline = 0.0;
+        double hourlyRate = FreelanceSettings.standardHourlyRate();
 
         try (Connection conn = DatabaseConnection.getConnection()) {
             try (ResultSet rs = conn.createStatement().executeQuery(
@@ -64,6 +69,7 @@ public class HomeController {
             try (ResultSet rs = conn.createStatement().executeQuery("SELECT SUM(duration_hours) FROM time_entries")) {
                 if (rs.next()) totalHours = rs.getDouble(1);
             }
+            unrealizedPipeline = calculateUnrealizedPipeline(conn, hourlyRate);
         } catch (SQLException e) {
             System.err.println("SQL Exception in loadMetrics()");
         }
@@ -71,6 +77,33 @@ public class HomeController {
         if (revenueLabel != null) revenueLabel.setText(String.format("$%,.2f", totalRevenue));
         if (activeProjectsLabel != null) activeProjectsLabel.setText(String.valueOf(activeProjects));
         if (hoursTrackedLabel != null) hoursTrackedLabel.setText(String.format("%.1f", totalHours));
+        if (pipelineValueLabel != null) pipelineValueLabel.setText(String.format("$%,.2f", unrealizedPipeline));
+        if (pipelineRateLabel != null) pipelineRateLabel.setText(String.format("At $%,.2f/hr", hourlyRate));
+    }
+
+    /**
+     * Forecasts only active projects with estimates. Invoice amounts are
+     * allocated proportionally across the invoiced hours linked to each
+     * project, avoiding double-counting a multi-project invoice.
+     */
+    private double calculateUnrealizedPipeline(Connection conn, double hourlyRate) throws SQLException {
+        String sql = "SELECT COALESCE(SUM(CASE WHEN (p.estimated_hours * ?) - COALESCE(allocated.invoiced_amount, 0) > 0 " +
+            "THEN (p.estimated_hours * ?) - COALESCE(allocated.invoiced_amount, 0) ELSE 0 END), 0) " +
+            "FROM projects p LEFT JOIN (" +
+            "SELECT t.project_id, SUM(i.amount * t.duration_hours / totals.total_hours) AS invoiced_amount " +
+            "FROM time_entries t JOIN invoices i ON i.id = t.invoice_id " +
+            "JOIN (SELECT invoice_id, SUM(duration_hours) AS total_hours FROM time_entries " +
+            "WHERE invoice_id IS NOT NULL GROUP BY invoice_id) totals ON totals.invoice_id = t.invoice_id " +
+            "GROUP BY t.project_id" +
+            ") allocated ON allocated.project_id = p.id " +
+            "WHERE p.status = 'Active' AND p.estimated_hours IS NOT NULL";
+        try (var statement = conn.prepareStatement(sql)) {
+            statement.setDouble(1, hourlyRate);
+            statement.setDouble(2, hourlyRate);
+            try (ResultSet rs = statement.executeQuery()) {
+                return rs.next() ? rs.getDouble(1) : 0.0;
+            }
+        }
     }
 
     private void loadChartData() {

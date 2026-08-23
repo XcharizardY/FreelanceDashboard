@@ -10,9 +10,12 @@
         <Label text="Manage project scopes and deliverables" styleClass="page-subtitle"/>
     </VBox>
     
-    <HBox VBox.vgrow="ALWAYS">
+    <HBox spacing="20.0" VBox.vgrow="ALWAYS">
+        <padding>
+            <Insets top="24" right="32" bottom="24" left="32" />
+        </padding>
         <!-- Left: Project Selection -->
-        <VBox styleClass="table-container" prefWidth="300" HBox.hgrow="NEVER">
+        <VBox styleClass="table-container" prefWidth="300" HBox.hgrow="NEVER" style="-fx-padding: 0;">
             <HBox alignment="CENTER_RIGHT" spacing="10" style="-fx-padding: 0 0 10 0;">
                 <Button text="New" onAction="#handleNewProject" styleClass="btn-secondary"/>
             </HBox>
@@ -21,9 +24,6 @@
 
         <!-- Right: Editor -->
         <VBox styleClass="form-panel" HBox.hgrow="ALWAYS">
-            <HBox.margin>
-                <Insets top="0" right="32" bottom="0" left="0" />
-            </HBox.margin>
             <Label text="Project Details" styleClass="form-section-title"/>
             
             <VBox spacing="15" VBox.vgrow="ALWAYS">
@@ -57,6 +57,7 @@
 
             <HBox styleClass="form-actions" VBox.vgrow="NEVER">
                 <Region HBox.hgrow="ALWAYS"/>
+                <Button text="Copy Status Report" onAction="#handleCopyStatusReport" styleClass="btn-secondary"/>
                 <Button text="Delete" onAction="#handleDelete" styleClass="btn-danger"/>
                 <Button text="Save Changes" onAction="#handleSave" styleClass="button, accent"/>
             </HBox>

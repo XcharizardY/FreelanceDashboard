@@ -1,0 +1,3 @@
+# Used for estimates in the dashboard and client status reports.
+# Copy to config/freelance.properties and set your own standard rate.
+hourly.rate=100.00

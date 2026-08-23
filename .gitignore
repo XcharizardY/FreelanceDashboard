@@ -6,6 +6,12 @@ target/
 *.sqlite
 data/
 
+# Payment reconciler IMAP credentials - never commit real values.
+# config/payment-email.properties.example stays tracked as the template.
+config/payment-email.properties
+config/time-tracker-rules.json
+config/freelance.properties
+
 # IDE
 .idea/
 *.iml

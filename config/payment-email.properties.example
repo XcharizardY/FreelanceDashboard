@@ -1,0 +1,20 @@
+# Copy this file to payment-email.properties (same folder) and fill in
+# your own values. payment-email.properties is gitignored - never commit
+# real credentials.
+#
+# For Gmail: DO NOT use your normal account password. Generate a 16-character
+# "App Password" at https://myaccount.google.com/apppasswords (requires
+# 2-Step Verification to be enabled). This scopes access to mail only and
+# can be revoked independently of your main password.
+
+imap.host=imap.gmail.com
+imap.port=993
+imap.username=you@gmail.com
+imap.app_password=xxxxxxxxxxxxxxxx
+
+# Comma-separated list of sender addresses to accept receipts from.
+# Only emails FROM one of these addresses are ever parsed.
+sender.filter=receipts@stripe.com,service@paypal.com
+
+# Only emails whose subject contains this text are considered.
+subject.contains=Payment Received

@@ -9,10 +9,13 @@ A desktop app for freelancers to manage clients, projects, time tracking, and in
 - **Projects** — track project status, assign clients, and set estimated hours with tracked-vs-estimated progress
 - **Time Tracker** — start/stop timer per project, logs entries with task descriptions
 - **Invoices** — generate invoices from unbilled tracked hours, mark as paid, and print (or save as PDF via your OS print dialog)
+- **Time Inbox** — review optional local window-activity suggestions before approving them into billable time
+- **Project status reports** — copy a current Markdown update for a selected project directly to the clipboard
+- **Pipeline projection** — see the estimated unbilled value of active projects on the dashboard
 
 ## Tech Stack
 
-- **Java 21**
+- **Java 25**
 - **JavaFX 17.0.6** (`javafx-controls`, `javafx-fxml`)
 - **[AtlantaFX](https://github.com/mkpaz/atlantafx) 2.0.1** — PrimerDark/PrimerLight theming
 - **SQLite** (via `sqlite-jdbc` 3.42.0.0) — local, file-based database, no server required
@@ -20,7 +23,7 @@ A desktop app for freelancers to manage clients, projects, time tracking, and in
 
 ## Prerequisites
 
-- JDK 21 or later
+- JDK 25 or later
 - Maven 3.6+
 
 ## Running the App
@@ -68,6 +71,20 @@ src/main/resources/
 ## Data
 
 Your data lives in `data/freelance.db`, a local SQLite file — nothing leaves your machine. This path is excluded from version control (see `.gitignore`), so each developer's local data stays separate from the repository.
+
+## Payment QA
+
+See the [Payment Webhook QA Portfolio Report](docs/payment-qa-portfolio-report.md) for the localhost-only sandbox architecture and verified reconciliation and idempotency scenarios.
+
+## Time Inbox Setup
+
+The Time Inbox is deliberately approval-based: its optional Python tracker creates local `time_suggestions` only. Nothing reaches `time_entries` until you select a suggestion in the app and click **Approve to Ledger**.
+
+1. Copy [time-tracker-rules.json.example](config/time-tracker-rules.json.example) to `config/time-tracker-rules.json` and map each window-title fragment to one of your project names.
+2. Install the tracker dependency: `py -m pip install -r tools/requirements-time-inbox.txt`.
+3. Start it with `py tools/time_inbox_tracker.py`, then review suggestions in **Time Tracker > Approval Inbox**.
+
+The dashboard's pipeline and the copied status reports use `hourly.rate` from `config/freelance.properties`. Copy [freelance.properties.example](config/freelance.properties.example) to that path and set your rate; the visible fallback is $100/hr.
 
 ## License
 

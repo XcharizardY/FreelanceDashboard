@@ -2,6 +2,8 @@ package com.said.freelance;
 
 import atlantafx.base.theme.PrimerDark;
 import com.said.freelance.dao.DatabaseConnection;
+import com.said.freelance.service.PaymentWebhookSandbox;
+import com.said.freelance.service.SystemTrayService;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -14,10 +16,15 @@ import java.net.URL;
 
 public class Main extends Application {
 
+    // Only binds to 127.0.0.1 and only if launched with
+    // -Dpayment.qa.sandbox=true - see PaymentWebhookSandbox. Off by default.
+    private final PaymentWebhookSandbox paymentWebhookSandbox = new PaymentWebhookSandbox();
+
     @Override
     public void start(Stage primaryStage) {
         try {
             DatabaseConnection.initialize();
+            paymentWebhookSandbox.startIfEnabled();
 
             Application.setUserAgentStylesheet(new PrimerDark().getUserAgentStylesheet());
 
@@ -43,11 +50,22 @@ public class Main extends Application {
             primaryStage.setMinWidth(900);
             primaryStage.setMinHeight(600);
             primaryStage.show();
-            
+
+            // Lets the custom close button minimize to the tray instead of
+            // quitting - see DashboardController's btnClose handler, which
+            // checks SystemTrayService.getInstance().isInstalled() before
+            // deciding whether to hide or actually close the window.
+            SystemTrayService.getInstance().install(primaryStage);
+
         } catch (Exception e) {
             e.printStackTrace();
             System.err.println("Fatal Error: Could not load dashboard.fxml");
         }
+    }
+
+    @Override
+    public void stop() {
+        paymentWebhookSandbox.stop();
     }
 
     public static void main(String[] args) {

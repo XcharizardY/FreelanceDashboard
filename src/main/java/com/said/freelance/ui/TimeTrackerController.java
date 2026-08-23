@@ -1,8 +1,10 @@
 package com.said.freelance.ui;
 
 import com.said.freelance.dao.DatabaseConnection;
+import com.said.freelance.dao.TimeSuggestionDao;
 import com.said.freelance.model.Project;
 import com.said.freelance.model.TimeEntry;
+import com.said.freelance.model.TimeSuggestion;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -35,9 +37,21 @@ public class TimeTrackerController {
     @FXML private TableColumn<TimeEntry, String> entryDurationCol;
     @FXML private TableColumn<TimeEntry, String> entryDateCol;
 
+    @FXML private TableView<TimeSuggestion> suggestionTable;
+    @FXML private TableColumn<TimeSuggestion, String> suggestionProjectCol;
+    @FXML private TableColumn<TimeSuggestion, String> suggestionWindowCol;
+    @FXML private TableColumn<TimeSuggestion, String> suggestionDurationCol;
+    @FXML private TableColumn<TimeSuggestion, String> suggestionDescriptionCol;
+    @FXML private TableColumn<TimeSuggestion, String> suggestionCapturedCol;
+    @FXML private Button suggestionProjectComboBox;
+    @FXML private TextField suggestionDescriptionField;
+    @FXML private Label suggestionSelectionLabel;
+
     // --- State & Data ---
     private ObservableList<Project> activeProjects = FXCollections.observableArrayList();
     private ObservableList<TimeEntry> recentEntries = FXCollections.observableArrayList();
+    private ObservableList<TimeSuggestion> pendingSuggestions = FXCollections.observableArrayList();
+    private final TimeSuggestionDao timeSuggestionDao = new TimeSuggestionDao();
     
     private boolean isTracking = false;
     private LocalDateTime startTime;
@@ -50,6 +64,11 @@ public class TimeTrackerController {
         entryTaskCol.setCellValueFactory(new PropertyValueFactory<>("taskDescription"));
         entryDurationCol.setCellValueFactory(new PropertyValueFactory<>("durationFormatted"));
         entryDateCol.setCellValueFactory(new PropertyValueFactory<>("dateFormatted"));
+        suggestionProjectCol.setCellValueFactory(new PropertyValueFactory<>("projectName"));
+        suggestionWindowCol.setCellValueFactory(new PropertyValueFactory<>("sourceWindow"));
+        suggestionDurationCol.setCellValueFactory(new PropertyValueFactory<>("durationFormatted"));
+        suggestionDescriptionCol.setCellValueFactory(new PropertyValueFactory<>("suggestedDescription"));
+        suggestionCapturedCol.setCellValueFactory(new PropertyValueFactory<>("capturedAtFormatted"));
 
         // 2. Project dropdown is populated once projects load below (see
         // loadActiveProjects) - MenuButton-based, see UIUtils.populateDropdown
@@ -57,8 +76,12 @@ public class TimeTrackerController {
 
         // 3. Load Initial Data
         timeTable.setPlaceholder(new Label("No time entries yet — start a timer above to log your first one."));
+        suggestionTable.setPlaceholder(new Label("No suggestions waiting for review."));
+        suggestionTable.getSelectionModel().selectedItemProperty().addListener((obs, previous, selected) -> populateSuggestionEditor(selected));
+        timeSuggestionDao.ensureSchema();
         loadActiveProjects();
         loadRecentEntries();
+        loadPendingSuggestions();
     }
 
     private void loadActiveProjects() {
@@ -82,6 +105,7 @@ public class TimeTrackerController {
                 ));
             }
             com.said.freelance.util.UIUtils.populateDropdown(projectComboBox, activeProjects, Project::getName, null, p -> {});
+            com.said.freelance.util.UIUtils.populateDropdown(suggestionProjectComboBox, activeProjects, Project::getName, null, p -> {});
             
         } catch (SQLException e) {
             showError("Could not load active projects", e.getMessage());
@@ -116,6 +140,87 @@ public class TimeTrackerController {
         } catch (SQLException e) {
             showError("Could not load recent entries", e.getMessage());
         }
+    }
+
+    /** Refreshes only pending tracker proposals; approved and discarded rows stay auditable in SQLite. */
+    private void loadPendingSuggestions() {
+        pendingSuggestions.setAll(timeSuggestionDao.getPending());
+        suggestionTable.setItems(pendingSuggestions);
+        clearSuggestionEditor();
+    }
+
+    private void populateSuggestionEditor(TimeSuggestion suggestion) {
+        if (suggestion == null) {
+            clearSuggestionEditor();
+            return;
+        }
+
+        suggestionDescriptionField.setText(suggestion.getSuggestedDescription());
+        Project match = null;
+        if (suggestion.getProjectId() != null) {
+            for (Project project : activeProjects) {
+                if (project.getId() == suggestion.getProjectId()) {
+                    match = project;
+                    break;
+                }
+            }
+        }
+        if (match == null) {
+            com.said.freelance.util.UIUtils.clearDropdown(suggestionProjectComboBox);
+        } else {
+            suggestionProjectComboBox.setText(match.getName());
+            suggestionProjectComboBox.setUserData(match);
+        }
+        suggestionSelectionLabel.setText(String.format("%s  |  %s  |  %s", suggestion.getDurationFormatted(),
+            suggestion.getCapturedAtFormatted(), suggestion.getSourceWindow()));
+    }
+
+    private void clearSuggestionEditor() {
+        if (suggestionTable != null) suggestionTable.getSelectionModel().clearSelection();
+        if (suggestionDescriptionField != null) suggestionDescriptionField.clear();
+        if (suggestionProjectComboBox != null) com.said.freelance.util.UIUtils.clearDropdown(suggestionProjectComboBox);
+        if (suggestionSelectionLabel != null) suggestionSelectionLabel.setText("Select a suggestion to review it.");
+    }
+
+    @FXML
+    private void handleRefreshInbox(ActionEvent event) {
+        loadActiveProjects();
+        loadPendingSuggestions();
+    }
+
+    @FXML
+    private void handleApproveSuggestion(ActionEvent event) {
+        TimeSuggestion selected = suggestionTable.getSelectionModel().getSelectedItem();
+        Project project = com.said.freelance.util.UIUtils.getDropdownValue(suggestionProjectComboBox);
+        if (selected == null) {
+            com.said.freelance.util.UIUtils.showWarning("Select a suggestion", "Choose a suggested time block to approve.");
+            return;
+        }
+        if (project == null) {
+            com.said.freelance.util.UIUtils.showWarning("Project required", "Choose the project that should receive this time entry.");
+            return;
+        }
+
+        if (!timeSuggestionDao.approve(selected.getId(), project.getId(), suggestionDescriptionField.getText())) {
+            showError("Could not approve suggestion", "It may have already been reviewed. Refresh the inbox and try again.");
+            return;
+        }
+        loadRecentEntries();
+        loadPendingSuggestions();
+    }
+
+    @FXML
+    private void handleDiscardSuggestion(ActionEvent event) {
+        TimeSuggestion selected = suggestionTable.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            com.said.freelance.util.UIUtils.showWarning("Select a suggestion", "Choose a suggested time block to discard.");
+            return;
+        }
+        if (!timeSuggestionDao.discard(selected.getId())) {
+            showError("Could not discard suggestion", "It may have already been reviewed. Refresh the inbox and try again.");
+            return;
+        }
+        loadPendingSuggestions();
     }
 
     @FXML

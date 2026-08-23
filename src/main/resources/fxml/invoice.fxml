@@ -19,12 +19,12 @@
         </HBox>
         <TableView fx:id="invoiceTable" styleClass="table-view" VBox.vgrow="ALWAYS">
             <columns>
-                <TableColumn fx:id="invoiceIdCol" text="Invoice #" prefWidth="150.0"/>
-                <TableColumn fx:id="clientCol" text="Client" prefWidth="200.0"/>
-                <TableColumn fx:id="amountCol" text="Amount" prefWidth="120.0"/>
-                <TableColumn fx:id="dateCol" text="Issue Date" prefWidth="130.0"/>
-                <TableColumn fx:id="statusCol" text="Status" prefWidth="120.0"/>
-                <TableColumn fx:id="actionsCol" text="Actions" prefWidth="260.0" minWidth="240.0"/>
+                <TableColumn fx:id="invoiceIdCol" text="Invoice #" prefWidth="180.0"/>
+                <TableColumn fx:id="clientCol" text="Client" prefWidth="210.0"/>
+                <TableColumn fx:id="amountCol" text="Amount" prefWidth="100.0"/>
+                <TableColumn fx:id="dateCol" text="Issue Date" prefWidth="120.0"/>
+                <TableColumn fx:id="statusCol" text="Status" prefWidth="110.0"/>
+                <TableColumn fx:id="actionsCol" text="Actions" prefWidth="230.0" minWidth="220.0"/>
             </columns>
             <columnResizePolicy>
                 <TableView fx:constant="CONSTRAINED_RESIZE_POLICY" />

@@ -1,0 +1,17 @@
+{
+  "database": "../data/freelance.db",
+  "poll_interval_seconds": 5,
+  "minimum_duration_minutes": 2,
+  "rules": [
+    {
+      "title_contains": "VS Code - Brand Redesign",
+      "project_name": "Brand Website Redesign",
+      "description": "Brand redesign work in VS Code"
+    },
+    {
+      "title_contains": "FreelanceDashboard - Java",
+      "project_name": "Internal Dashboard MVP",
+      "description": "Freelance Dashboard Java development"
+    }
+  ]
+}

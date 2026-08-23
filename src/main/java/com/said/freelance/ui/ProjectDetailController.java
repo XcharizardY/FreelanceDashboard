@@ -3,11 +3,14 @@ package com.said.freelance.ui;
 import com.said.freelance.dao.DatabaseConnection;
 import com.said.freelance.model.Client;
 import com.said.freelance.model.Project;
+import com.said.freelance.service.ProjectStatusReportService;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -27,6 +30,7 @@ public class ProjectDetailController {
     // --- Data Models ---
     private ObservableList<Project> projectList = FXCollections.observableArrayList();
     private ObservableList<Client> clientList = FXCollections.observableArrayList();
+    private final ProjectStatusReportService statusReportService = new ProjectStatusReportService();
     private Project currentProject;
 
     @FXML
@@ -275,6 +279,24 @@ public class ProjectDetailController {
             return Double.parseDouble(text.trim());
         } catch (NumberFormatException e) {
             return null;
+        }
+    }
+
+    /** Builds a current Markdown update and places it directly on the Windows clipboard. */
+    @FXML
+    private void handleCopyStatusReport(ActionEvent event) {
+        if (currentProject == null) {
+            com.said.freelance.util.UIUtils.showWarning("Select a project", "Choose a saved project before copying its status report.");
+            return;
+        }
+        try {
+            String report = statusReportService.build(currentProject);
+            ClipboardContent clipboardContent = new ClipboardContent();
+            clipboardContent.putString(report);
+            Clipboard.getSystemClipboard().setContent(clipboardContent);
+            com.said.freelance.util.UIUtils.showInfo("Status report copied", "Markdown for " + currentProject.getName() + " is ready to paste into email or Slack.");
+        } catch (SQLException e) {
+            showError("Could not build status report", e.getMessage());
         }
     }
 

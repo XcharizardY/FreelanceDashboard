@@ -4,6 +4,10 @@
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.image.Image?>
 <?import javafx.scene.image.ImageView?>
+<?import javafx.scene.Group?>
+<?import javafx.scene.shape.Circle?>
+<?import javafx.scene.shape.Rectangle?>
+<?import javafx.scene.shape.Line?>
 
 <AnchorPane fx:id="rootPane" prefHeight="720.0" prefWidth="1080.0" stylesheets="@../css/app.css" xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.said.freelance.ui.DashboardController">
 
@@ -31,16 +35,51 @@
                     <ToggleGroup fx:id="navigationGroup" />
                 </fx:define>
                 
-                <ToggleButton fx:id="btnHome" maxWidth="Infinity" styleClass="sidebar-btn" text="Dashboard" toggleGroup="$navigationGroup" selected="true" />
-                <ToggleButton fx:id="btnClients" maxWidth="Infinity" styleClass="sidebar-btn" text="Clients" toggleGroup="$navigationGroup" />
-                <ToggleButton fx:id="btnProjects" maxWidth="Infinity" styleClass="sidebar-btn" text="Projects" toggleGroup="$navigationGroup" />
-                <ToggleButton fx:id="btnTime" maxWidth="Infinity" styleClass="sidebar-btn" text="Time Tracker" toggleGroup="$navigationGroup" />
-                <ToggleButton fx:id="btnInvoices" maxWidth="Infinity" styleClass="sidebar-btn" text="Invoices" toggleGroup="$navigationGroup" />
-            </VBox>
-
-            <VBox spacing="10.0">
-                <Label styleClass="sidebar-section-label" text="SYSTEM" />
-                <Button fx:id="btnThemeToggle" maxWidth="Infinity" styleClass="sidebar-btn, sidebar-btn-muted" text="Toggle Theme" />
+                <ToggleButton fx:id="btnHome" maxWidth="Infinity" styleClass="sidebar-btn" text="Dashboard" toggleGroup="$navigationGroup" selected="true" contentDisplay="LEFT" graphicTextGap="12.0">
+                    <graphic>
+                        <Group>
+                            <Rectangle x="0" y="0" width="6.5" height="6.5" arcWidth="2" arcHeight="2" styleClass="nav-icon-shape"/>
+                            <Rectangle x="9.5" y="0" width="6.5" height="6.5" arcWidth="2" arcHeight="2" styleClass="nav-icon-shape"/>
+                            <Rectangle x="0" y="9.5" width="6.5" height="6.5" arcWidth="2" arcHeight="2" styleClass="nav-icon-shape"/>
+                            <Rectangle x="9.5" y="9.5" width="6.5" height="6.5" arcWidth="2" arcHeight="2" styleClass="nav-icon-shape"/>
+                        </Group>
+                    </graphic>
+                </ToggleButton>
+                <ToggleButton fx:id="btnClients" maxWidth="Infinity" styleClass="sidebar-btn" text="Clients" toggleGroup="$navigationGroup" contentDisplay="LEFT" graphicTextGap="12.0">
+                    <graphic>
+                        <Group>
+                            <Circle centerX="8" centerY="4.5" radius="3.2" styleClass="nav-icon-shape"/>
+                            <Rectangle x="1.5" y="9.5" width="13" height="6.5" arcWidth="6.5" arcHeight="6.5" styleClass="nav-icon-shape"/>
+                        </Group>
+                    </graphic>
+                </ToggleButton>
+                <ToggleButton fx:id="btnProjects" maxWidth="Infinity" styleClass="sidebar-btn" text="Projects" toggleGroup="$navigationGroup" contentDisplay="LEFT" graphicTextGap="12.0">
+                    <graphic>
+                        <Group>
+                            <Rectangle x="1" y="3.5" width="6.5" height="3" arcWidth="1.5" arcHeight="1.5" styleClass="nav-icon-shape"/>
+                            <Rectangle x="1" y="6" width="14" height="9" arcWidth="2" arcHeight="2" styleClass="nav-icon-shape"/>
+                        </Group>
+                    </graphic>
+                </ToggleButton>
+                <ToggleButton fx:id="btnTime" maxWidth="Infinity" styleClass="sidebar-btn" text="Time Tracker" toggleGroup="$navigationGroup" contentDisplay="LEFT" graphicTextGap="12.0">
+                    <graphic>
+                        <Group>
+                            <Circle centerX="8" centerY="8" radius="7" styleClass="nav-icon-ring"/>
+                            <Line startX="8" startY="8" endX="8" endY="3.5" styleClass="nav-icon-stroke"/>
+                            <Line startX="8" startY="8" endX="11.5" endY="8" styleClass="nav-icon-stroke"/>
+                        </Group>
+                    </graphic>
+                </ToggleButton>
+                <ToggleButton fx:id="btnInvoices" maxWidth="Infinity" styleClass="sidebar-btn" text="Invoices" toggleGroup="$navigationGroup" contentDisplay="LEFT" graphicTextGap="12.0">
+                    <graphic>
+                        <Group>
+                            <Rectangle x="2" y="1" width="12" height="14" arcWidth="2" arcHeight="2" styleClass="nav-icon-ring"/>
+                            <Line startX="5" startY="5" endX="11" endY="5" styleClass="nav-icon-stroke"/>
+                            <Line startX="5" startY="8" endX="11" endY="8" styleClass="nav-icon-stroke"/>
+                            <Line startX="5" startY="11" endX="9" endY="11" styleClass="nav-icon-stroke"/>
+                        </Group>
+                    </graphic>
+                </ToggleButton>
             </VBox>
         </VBox>
 
@@ -56,6 +95,13 @@
           style="-fx-background-color: transparent;"
           AnchorPane.topAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" />
 
+    <!-- NOTIFICATION BELL (files routed in by FileOrganizerStealth) -->
+    <StackPane AnchorPane.topAnchor="14.0" AnchorPane.rightAnchor="170.0">
+        <Button fx:id="btnNotifications" styleClass="window-btn" text="&#x1F514;" />
+        <Label fx:id="notificationBadge" styleClass="notification-badge" text="0"
+               StackPane.alignment="TOP_RIGHT" visible="false" managed="false" />
+    </StackPane>
+
     <!-- FLOATING PROFESSIONAL WINDOW CONTROLS -->
     <HBox alignment="CENTER" spacing="2.0" styleClass="floating-controls-container" 
           AnchorPane.topAnchor="12.0" AnchorPane.rightAnchor="16.0">
@@ -63,5 +109,10 @@
         <Button fx:id="btnMaximize" styleClass="window-btn" text="🗖" />
         <Button fx:id="btnClose" styleClass="window-btn-close" text="✕" />
     </HBox>
+
+    <!-- TOAST CONTAINER: transient "new file organized" pop-ups slide in
+         here, bottom-right, and self-dismiss (see DashboardController). -->
+    <VBox fx:id="toastContainer" spacing="8.0" alignment="BOTTOM_RIGHT" pickOnBounds="false"
+          AnchorPane.bottomAnchor="20.0" AnchorPane.rightAnchor="20.0" />
 
 </AnchorPane>

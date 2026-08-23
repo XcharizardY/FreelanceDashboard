@@ -1,38 +1,40 @@
 /* ==========================================================================
-   High-End SaaS Dark Theme (Black, Gray, #7F0002 Red Accent)
+   Freelance OS - Dark Theme (Black + #7F0002 Red Accent)
+
+   Light mode has been fully removed - this used to be scoped under a
+   toggleable ".root:dark-brand" pseudo-class (see DashboardController's old
+   theme-toggle button), but since dark is now the only mode, every color
+   below lives directly on .root. -color-accent-emphasis stays the exact
+   original brand red (#7F0002); every gradient, hover, and glow elsewhere
+   in this file is derived FROM that one value via derive(), never a second
+   hardcoded red, so the signature color never drifts.
    ========================================================================== */
 .root {
-    /* Brand accent only - always applied, independent of theme */
     -color-accent-emphasis: #7F0002;
     -color-accent-fg: #FFFFFF;
-    -color-accent-subtle: rgba(127, 0, 2, 0.25);
+    -color-accent-subtle: rgba(127, 0, 2, 0.20);
+    -color-accent-subtle-strong: rgba(127, 0, 2, 0.34);
 
-    /* JavaFX/AtlantaFX's default keyboard-focus ring is blue and was never
-       overridden, so any control that had focus at the moment of a
-       screenshot (e.g. right after clicking "+ Create Invoice") showed a
-       jarring blue outline unrelated to the red branding everywhere else. */
+    /* JavaFX/AtlantaFX's default keyboard-focus ring is blue - override it
+       so any focused control (a field, a button after a click) shows the
+       brand red ring instead of a jarring blue one. */
     -fx-focus-color: -color-accent-emphasis;
     -fx-faint-focus-color: rgba(127, 0, 2, 0.25);
 
     -fx-font-family: "Segoe UI", -apple-system, sans-serif;
-}
 
-/* Custom dark palette - scoped to the "dark-brand" pseudo-class instead of
-   being permanently baked into .root. DashboardController toggles this
-   pseudo-class on the root pane alongside the PrimerDark/PrimerLight switch,
-   so these hardcoded colors only apply while dark mode is actually active;
-   switching to light mode cleanly falls back to PrimerLight's own colors
-   instead of these hardcoded dark ones staying stuck on top of it. */
-.root:dark-brand {
-    -color-bg-inset: #09090b;         /* Deepest Vercel Black */
-    -color-bg-default: #121215;       /* Card / Surface Background */
-    -color-bg-subtle: #1c1c21;        /* Hover / Active State */
+    /* Permanent dark surface system. */
+    -color-bg-inset: #08080a;         /* Deepest background - window/page */
+    -color-bg-default: #131316;       /* Card / surface background */
+    -color-bg-subtle: #1c1c21;        /* Hover / active state */
+    -color-bg-raised: #202027;        /* Table headers, elevated chrome */
 
-    -color-fg-default: #fafafa;       /* Primary High-Contrast Text */
-    -color-fg-muted: #a1a1aa;         /* Secondary Muted Text */
-    -color-fg-subtle: #71717a;        /* Labels & Hints */
+    -color-fg-default: #f7f7f8;       /* Primary high-contrast text */
+    -color-fg-muted: #a3a3ab;         /* Secondary muted text */
+    -color-fg-subtle: #6f6f78;        /* Labels & hints */
 
-    -color-border-default: #27272a;   /* Subtle Borders */
+    -color-border-default: #28282e;   /* Subtle borders */
+    -color-border-strong: #38383f;    /* Emphasized borders / scrollbar thumb */
 
     -fx-background-color: -color-bg-inset;
 }
@@ -107,10 +109,17 @@
     -fx-text-fill: -color-fg-default;
 }
 
+/* Selected nav item gets a solid red left rail (not just a background tint)
+   so the active section reads clearly even at a glance - the reduced left
+   padding compensates for the added 3px left border so the label text
+   doesn't visibly shift over from the unselected state. */
 .toggle-button.sidebar-btn:selected {
-    -fx-background-color: -color-accent-subtle;
-    -fx-text-fill: -color-accent-emphasis;
+    -fx-background-color: -color-accent-subtle-strong;
+    -fx-text-fill: -color-fg-default;
     -fx-font-weight: bold;
+    -fx-border-color: transparent transparent transparent -color-accent-emphasis;
+    -fx-border-width: 0 0 0 3;
+    -fx-padding: 10 14 10 11;
 }
 
 .sidebar-btn-muted {
@@ -121,13 +130,53 @@
     -fx-text-fill: -color-fg-default;
 }
 
+/* Nav icons are plain Shape nodes (Rectangle/Circle/Line), not an icon
+   font - guarantees identical rendering everywhere instead of depending on
+   which glyphs a given Windows install happens to have. Solid shapes use
+   -fx-fill; outline/hand shapes (clock ring, document lines) use -fx-stroke
+   and must stay separate rule sets, since setting -fx-fill on a
+   stroke-only ring would fill it solid instead of leaving it hollow.
+   Without these rules, Shape nodes fall back to JavaFX's default black
+   fill, which is nearly invisible against this dark sidebar. */
+.nav-icon-shape {
+    -fx-fill: -color-fg-muted;
+}
+.nav-icon-ring {
+    -fx-fill: transparent;
+    -fx-stroke: -color-fg-muted;
+    -fx-stroke-width: 1.5;
+}
+.nav-icon-stroke {
+    -fx-stroke: -color-fg-muted;
+    -fx-stroke-width: 1.5;
+    -fx-stroke-line-cap: round;
+}
+.sidebar-btn:hover .nav-icon-shape {
+    -fx-fill: -color-fg-default;
+}
+.sidebar-btn:hover .nav-icon-ring,
+.sidebar-btn:hover .nav-icon-stroke {
+    -fx-stroke: -color-fg-default;
+}
+.toggle-button.sidebar-btn:selected .nav-icon-shape {
+    -fx-fill: -color-accent-emphasis;
+}
+.toggle-button.sidebar-btn:selected .nav-icon-ring,
+.toggle-button.sidebar-btn:selected .nav-icon-stroke {
+    -fx-stroke: -color-accent-emphasis;
+}
+
 /* ==========================================================================
    Page Headers & Panels
    ========================================================================== */
 .page-header {
     -fx-background-color: -color-bg-inset;
-    -fx-padding: 24 32 16 32;
+    -fx-padding: 24 32 18 32;
     -fx-spacing: 4;
+    /* A thin divider under every page title, so the header reads as its
+       own distinct band above the content on every screen consistently. */
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 0 0 1 0;
 }
 
 .page-title {
@@ -143,16 +192,19 @@
 
 .form-panel {
     -fx-background-color: -color-bg-default;
-    -fx-background-radius: 12;
+    -fx-background-radius: 14;
     -fx-border-color: -color-border-default;
-    -fx-border-radius: 12;
+    -fx-border-radius: 14;
     -fx-border-width: 1;
-    -fx-padding: 20 24;
+    -fx-padding: 22 26;
     -fx-spacing: 12;
+    /* Gives every card a subtle sense of elevation instead of sitting flush
+       with the page background - matches the shadow language used on
+       toasts/popups elsewhere in this file, now applied everywhere. */
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.4), 18, 0, 0, 6);
     /* NOTE: -fx-margin is not a real JavaFX CSS property (unlike web CSS) -
-       it was silently ignored, which is why panels using this class were
-       touching the window edges. Actual spacing around this panel now comes
-       from VBox.margin/HBox.margin set on each usage in the FXML instead. */
+       it is silently ignored. Spacing around a form-panel comes from
+       VBox.margin/HBox.margin set on each usage in the FXML instead. */
 }
 
 .form-section-title {
@@ -161,10 +213,7 @@
     -fx-font-weight: bold;
 }
 
-/* Layout wrapper classes used inside form-panel - these were referenced in
-   project-detail.fxml (and time-tracker.fxml relies on inline spacing
-   instead) but never defined, so labels sat flush against their fields and
-   the Client/Status columns and Delete/Save buttons had zero gap. */
+/* Layout wrapper classes used inside form-panel. */
 .field-group {
     -fx-spacing: 6;
 }
@@ -191,19 +240,15 @@
     -fx-border-width: 1;
     -fx-padding: 9 12;
     -fx-font-size: 13px;
-    /* Fixed height so a ComboBox and a TextField placed side by side (e.g.
-       Project + Task Description, or Client + Status + Estimated Hours)
+    /* Fixed height so a dropdown and a plain TextField sitting side by side
        always render at the same size, regardless of each control's own
-       internal layout (a ComboBox has an extra arrow-button region a plain
-       TextField doesn't, which otherwise makes it a few px taller). */
+       internal layout. */
     -fx-pref-height: 38;
     -fx-min-height: 38;
 }
 
-/* Dropdowns are now plain Buttons (see UIUtils.populateDropdown) - Button
-   defaults to centered text, but a dropdown reads better with the value on
-   the left and the arrow indicator on the right, matching every text field
-   next to it and matching how selects/dropdowns conventionally look. */
+/* Dropdowns are plain Buttons (see UIUtils.populateDropdown) styled to look
+   like a select - value on the left, arrow indicator on the right. */
 .combo-box {
     -fx-alignment: CENTER_LEFT;
     -fx-graphic-text-gap: 8;
@@ -216,18 +261,9 @@
 .text-field:focused, .combo-box:focused {
     -fx-border-color: -color-accent-emphasis;
 }
-
-/* Dead code removed: this block used to force text visibility on
-   ComboBox's internal display via ".combo-box .list-cell"/".combo-box
-   .label"/".combo-box > .arrow-button" selectors (with !important) - none
-   of which ever actually fixed ComboBox. Now that every dropdown in the
-   app is built from MenuButton instead (see UIUtils.populateDropdown),
-   this block was actively harmful: MenuButton also carries the
-   "combo-box" style class to reuse the box/border look, so these leftover
-   ComboBox-specific hacks - especially the !important one touching
-   ".combo-box .label" - were very likely overriding MenuButton's own
-   internal label text-fill, which is exactly what a plain MenuButton
-   needs to show its text at all. */
+.combo-box:hover {
+    -fx-border-color: -color-border-strong;
+}
 
 .text-area {
     -fx-background-color: transparent;
@@ -249,19 +285,123 @@
 }
 
 /* ==========================================================================
-   Secondary / Danger action buttons (table row actions, "New", "Delete")
-   These classes are referenced from ClientListController, InvoiceController,
-   and project-detail.fxml, but were never defined here - so those buttons
-   were rendering as full-size unstyled default buttons, which is what
-   overflowed the Invoices table's Actions column.
+   Dashboard metric cards (MONTHLY REVENUE / ACTIVE PROJECTS / etc.)
+   These classes are referenced from home.fxml but were never defined here,
+   so the four stat cards were rendering as bare, borderless text sitting
+   directly on the page background. A slim red top edge ties them visually
+   to the accent color without needing four separate per-card classes.
    ========================================================================== */
+.metric-card {
+    -fx-background-color: -color-bg-default;
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+    -fx-border-width: 3 1 1 1;
+    -fx-border-color: -color-accent-emphasis -color-border-default -color-border-default -color-border-default;
+    -fx-padding: 18 20;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 14, 0, 0, 4);
+}
+.metric-card:hover {
+    -fx-effect: dropshadow(gaussian, rgba(127, 0, 2, 0.32), 20, 0, 0, 6);
+}
+.metric-label {
+    -fx-text-fill: -color-fg-muted;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-letter-spacing: 0.6px;
+}
+.metric-value {
+    -fx-text-fill: -color-fg-default;
+    -fx-font-size: 26px;
+    -fx-font-weight: 800;
+}
+
+/* Hero variant (Unrealized Pipeline, the featured forward-looking number)
+   and compact variant (the three supporting stat rows next to it) - see
+   home.fxml's restructured metrics layout. */
+.metric-card-hero {
+    -fx-padding: 26 28;
+    -fx-min-height: 140;
+}
+.metric-value-hero {
+    -fx-font-size: 40px;
+}
+.metric-card-compact {
+    -fx-padding: 14 20;
+    -fx-border-width: 1 1 1 3;
+    -fx-border-color: -color-border-default -color-border-default -color-border-default -color-accent-emphasis;
+}
+.metric-value-compact {
+    -fx-font-size: 20px;
+}
+
+/* ==========================================================================
+   Invoice status badges (Draft / Sent / Paid / Overdue / Cancelled)
+   InvoiceController renders these as a Label graphic sized to its own text,
+   not raw TableCell coloring - a full-cell background stretches into an
+   ugly rectangle spanning the whole row height; a Label with its own
+   padding/radius renders as an actual rounded pill instead.
+   ========================================================================== */
+.status-badge {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 3 12;
+    -fx-background-radius: 20;
+    -fx-alignment: CENTER;
+}
+.status-badge-draft {
+    -fx-text-fill: -color-fg-muted;
+    -fx-background-color: -color-bg-subtle;
+}
+.status-badge-sent {
+    -fx-text-fill: -color-accent-fg;
+    -fx-background-color: derive(-color-accent-emphasis, 15%);
+}
+.status-badge-paid {
+    -fx-text-fill: #3ecf8e;
+    -fx-background-color: rgba(62, 207, 142, 0.16);
+}
+.status-badge-overdue {
+    -fx-text-fill: -color-danger-fg;
+    -fx-background-color: -color-danger-subtle;
+}
+.status-badge-cancelled {
+    -fx-text-fill: -color-fg-subtle;
+    -fx-background-color: transparent;
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 1;
+    -fx-border-radius: 20;
+}
+
+/* ==========================================================================
+   Buttons - accent (primary), secondary, danger
+   ========================================================================== */
+.button.accent {
+    -fx-background-color: linear-gradient(to bottom, derive(-color-accent-emphasis, 30%), -color-accent-emphasis);
+    -fx-text-fill: -color-accent-fg;
+    -fx-background-radius: 8;
+    -fx-font-weight: bold;
+    -fx-font-size: 12px;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(127, 0, 2, 0.4), 10, 0, 0, 3);
+}
+.button.accent:hover {
+    -fx-background-color: linear-gradient(to bottom, derive(-color-accent-emphasis, 45%), derive(-color-accent-emphasis, 10%));
+}
+.button.accent:pressed {
+    -fx-background-color: derive(-color-accent-emphasis, -15%);
+    -fx-effect: none;
+}
+.button.accent:disabled {
+    -fx-opacity: 0.5;
+    -fx-effect: none;
+}
+
 .btn-secondary,
 .btn-danger,
 .button.accent {
     /* Fixed height so secondary/danger buttons (our own padding) and accent
-       buttons (AtlantaFX's own built-in padding) always render at the same
-       size next to each other - e.g. Delete vs Save Changes - instead of
-       each style's own default sizing producing a visible mismatch. */
+       buttons (gradient above) always render at the same size next to each
+       other - e.g. Delete vs Save Changes - instead of a visible mismatch. */
     -fx-pref-height: 32;
     -fx-min-height: 32;
     -fx-max-height: 32;
@@ -269,13 +409,13 @@
 
 .btn-secondary,
 .btn-danger {
-    -fx-background-radius: 6;
-    -fx-border-radius: 6;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
     -fx-border-width: 1;
     -fx-cursor: hand;
     -fx-font-size: 12px;
     -fx-font-weight: 600;
-    -fx-padding: 5 10;
+    -fx-padding: 5 12;
 }
 
 .btn-secondary {
@@ -284,7 +424,12 @@
     -fx-border-color: -color-border-default;
 }
 .btn-secondary:hover {
-    -fx-background-color: -color-neutral-muted;
+    -fx-background-color: -color-bg-raised;
+    -fx-border-color: -color-border-strong;
+}
+.btn-secondary:disabled {
+    -fx-opacity: 0.45;
+    -fx-cursor: default;
 }
 
 .btn-danger {
@@ -297,14 +442,68 @@
 }
 
 /* ==========================================================================
-   Charts - force the brand accent instead of JavaFX's default orange
+   Charts
    ========================================================================== */
 .chart-bar {
-    -fx-bar-fill: -color-accent-emphasis;
+    -fx-bar-fill: linear-gradient(to top, -color-accent-emphasis, derive(-color-accent-emphasis, 35%));
 }
-.default-color0.chart-bar { -fx-bar-fill: -color-accent-emphasis; }
+.default-color0.chart-bar { -fx-bar-fill: linear-gradient(to top, -color-accent-emphasis, derive(-color-accent-emphasis, 35%)); }
 .chart-plot-background {
     -fx-background-color: transparent;
+}
+.chart-vertical-grid-lines,
+.chart-horizontal-grid-lines {
+    -fx-stroke: -color-border-default;
+}
+.axis {
+    -fx-tick-label-fill: -color-fg-muted;
+}
+.axis-label {
+    -fx-text-fill: -color-fg-muted;
+}
+
+/* ==========================================================================
+   TabPane (Time Tracker / Approval Inbox, etc.)
+   ========================================================================== */
+.tab-pane .tab-header-area {
+    -fx-padding: 12 32 0 32;
+}
+.tab-pane .tab-header-background {
+    -fx-background-color: -color-bg-inset;
+}
+.tab-pane .tab-header-area .headers-region {
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 0 0 1 0;
+}
+.tab-pane .tab {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 10 4 12 4;
+    -fx-background-radius: 0;
+}
+.tab-pane .tab .tab-label {
+    -fx-text-fill: -color-fg-muted;
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+}
+.tab-pane .tab:hover .tab-label {
+    -fx-text-fill: -color-fg-default;
+}
+.tab-pane .tab:selected {
+    -fx-border-color: -color-accent-emphasis;
+    -fx-border-width: 0 0 2 0;
+}
+.tab-pane .tab:selected .tab-label {
+    -fx-text-fill: -color-fg-default;
+}
+/* AtlantaFX draws its own default selection underline in its own accent -
+   hide it since the border above already does that job in brand red. */
+.tab-pane .tab-selected-line {
+    -fx-background-color: transparent;
+    -fx-opacity: 0;
+}
+.tab-pane > .tab-content-area {
+    -fx-background-color: -color-bg-inset;
 }
 
 /* ==========================================================================
@@ -328,10 +527,11 @@
     -fx-border-radius: 12;
     -fx-border-width: 1;
     -fx-padding: 0;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 16, 0, 0, 5);
 }
 
 .table-view .column-header-background {
-    -fx-background-color: -color-bg-subtle;
+    -fx-background-color: -color-bg-raised;
     -fx-background-radius: 12 12 0 0;
     -fx-border-color: -color-border-default;
     -fx-border-width: 0 0 1 0;
@@ -359,6 +559,16 @@
     -fx-background-color: -color-bg-subtle;
 }
 
+/* A full 20%-opacity red wash across an entire row reads as a muddy stain
+   once it's sitting under a colored status badge - a faint tint plus a
+   clean 3px accent rail (same language as the sidebar's selected nav item)
+   reads as "selected" without fighting with whatever's inside the row. */
+.table-row-cell:selected {
+    -fx-background-color: rgba(127, 0, 2, 0.08);
+    -fx-border-color: transparent transparent -color-border-default -color-accent-emphasis;
+    -fx-border-width: 0 0 1 3;
+}
+
 .table-row-cell:empty {
     -fx-border-width: 0;
 }
@@ -367,15 +577,14 @@
    ListView (project list) - reuses the "table-view" card look, but
    ListView's internal skin structure (virtual-flow/clipped-container) is
    different from TableView's, so none of the .table-view rules above
-   actually reached it. Its own opaque inner background was being painted
-   flush/square on top of the outer rounded background, which is why all
-   four corners looked square despite the styleClass="table-view" on it.
+   actually reach it - its own opaque inner background paints flush/square
+   on top of the outer rounded background otherwise.
 
    IMPORTANT: every rule below is scoped with the ".list-view" ancestor
    (descendant selector), not bare ".list-cell" - a ComboBox also renders
    its closed display box internally as a ListCell carrying the exact same
-   ".list-cell" class, so an unscoped rule here was bleeding this styling
-   (including the reddish ":selected" tint) into every ComboBox in the app.
+   ".list-cell" class, so an unscoped rule here would bleed this styling
+   (including the ":selected" tint) into every ComboBox in the app.
    ========================================================================== */
 .list-view {
     -fx-background-color: -color-bg-default;
@@ -384,6 +593,7 @@
     -fx-border-radius: 12;
     -fx-border-width: 1;
     -fx-padding: 0;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 16, 0, 0, 5);
 }
 .list-view .virtual-flow,
 .list-view .virtual-flow .clipped-container,
@@ -404,7 +614,9 @@
 }
 .list-view .list-cell:filled:selected {
     -fx-background-color: -color-accent-subtle;
-    -fx-text-fill: -color-accent-emphasis;
+    -fx-text-fill: -color-fg-default;
+    -fx-border-color: transparent transparent transparent -color-accent-emphasis;
+    -fx-border-width: 0 0 0 3;
 }
 .list-view .list-cell:empty {
     -fx-background-color: transparent;
@@ -416,19 +628,45 @@
 }
 
 /* ==========================================================================
+   Scrollbars - unstyled default JavaFX scrollbars clash badly with a dark
+   theme (light gray track/thumb), so they're restyled to sit quietly in
+   the background until hovered.
+   ========================================================================== */
+.scroll-bar {
+    -fx-background-color: transparent;
+}
+.scroll-bar .track,
+.scroll-bar .track-background {
+    -fx-background-color: transparent;
+}
+.scroll-bar .thumb {
+    -fx-background-color: -color-border-strong;
+    -fx-background-radius: 8;
+}
+.scroll-bar .thumb:hover {
+    -fx-background-color: -color-fg-subtle;
+}
+.scroll-bar .increment-button,
+.scroll-bar .decrement-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+.scroll-bar .increment-arrow,
+.scroll-bar .decrement-arrow {
+    -fx-background-color: -color-fg-subtle;
+}
+
+/* ==========================================================================
    Window Controls (#7F0002 Accent)
    ========================================================================== */
 .floating-controls-container {
-    /* -color-bg-overlay is AtlantaFX's own popover/overlay surface color -
-       it adapts automatically between PrimerDark and PrimerLight, instead of
-       staying hardcoded black and clashing with the light theme. */
-    -fx-background-color: -color-bg-overlay;
+    -fx-background-color: -color-bg-raised;
     -fx-background-radius: 8;
     -fx-border-color: -color-border-default;
     -fx-border-radius: 8;
     -fx-border-width: 1;
     -fx-padding: 2;
-    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.25), 12, 0, 0, 4);
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 12, 0, 0, 4);
 }
 
 .window-btn {
@@ -457,4 +695,74 @@
 .window-btn-close:hover {
     -fx-background-color: #7F0002;
     -fx-text-fill: white;
+}
+
+/* ==========================================================================
+   Notifications (payment receipts, Stealth-organized file alerts)
+   ========================================================================== */
+.notification-badge {
+    -fx-background-color: #7F0002;
+    -fx-text-fill: white;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 8;
+    -fx-padding: 1 5;
+    -fx-translate-x: 6;
+    -fx-translate-y: -6;
+}
+
+.toast-card {
+    -fx-background-color: -color-bg-raised;
+    -fx-background-radius: 10;
+    -fx-border-color: -color-border-default;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 12 16;
+    -fx-spacing: 2;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 16, 0, 0, 6);
+    -fx-max-width: 320;
+    -fx-pref-width: 320;
+}
+
+.toast-title {
+    -fx-text-fill: -color-accent-emphasis;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+
+.toast-body {
+    -fx-text-fill: -color-fg-default;
+    -fx-font-size: 12px;
+    -fx-wrap-text: true;
+}
+
+.notification-popup {
+    -fx-background-color: -color-bg-raised;
+    -fx-background-radius: 10;
+    -fx-border-color: -color-border-default;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 8;
+    -fx-spacing: 2;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 16, 0, 0, 6);
+}
+
+.notification-item {
+    -fx-background-color: transparent;
+    -fx-text-fill: -color-fg-default;
+    -fx-font-size: 12px;
+    -fx-padding: 8 10;
+    -fx-background-radius: 6;
+    -fx-alignment: center-left;
+    -fx-max-width: Infinity;
+    -fx-cursor: hand;
+}
+.notification-item:hover {
+    -fx-background-color: -color-bg-subtle;
+}
+
+.notification-empty {
+    -fx-text-fill: -color-fg-subtle;
+    -fx-font-size: 12px;
+    -fx-padding: 10 12;
 }

@@ -1,0 +1,85 @@
+package com.said.freelance.config;
+
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Properties;
+
+/**
+ * Loads IMAP polling settings from config/payment-email.properties, which
+ * is NOT checked into version control (see .gitignore) since it holds a
+ * mailbox app password. See config/payment-email.properties.example for
+ * the template.
+ *
+ * Deliberately fails soft: if the file is missing or incomplete,
+ * isConfigured() just returns false and PaymentEmailPoller quietly does
+ * nothing each cycle, rather than the app crashing on startup because
+ * someone hasn't set up email polling yet.
+ */
+public class PaymentEmailConfig {
+
+    private static final String CONFIG_PATH = "config/payment-email.properties";
+
+    private final String host;
+    private final int port;
+    private final String username;
+    private final String appPassword;
+    private final List<String> senderFilters;
+    private final String subjectContains;
+    private final boolean configured;
+
+    private PaymentEmailConfig(String host, int port, String username, String appPassword,
+                                List<String> senderFilters, String subjectContains, boolean configured) {
+        this.host = host;
+        this.port = port;
+        this.username = username;
+        this.appPassword = appPassword;
+        this.senderFilters = senderFilters;
+        this.subjectContains = subjectContains;
+        this.configured = configured;
+    }
+
+    public static PaymentEmailConfig load() {
+        Properties props = new Properties();
+        try (FileInputStream in = new FileInputStream(CONFIG_PATH)) {
+            props.load(in);
+        } catch (IOException e) {
+            // No config file yet - polling is simply off until the user creates one.
+            return new PaymentEmailConfig(null, 993, null, null, List.of(), null, false);
+        }
+
+        String host = props.getProperty("imap.host", "imap.gmail.com");
+        int port = parsePort(props.getProperty("imap.port"), 993);
+        String username = props.getProperty("imap.username");
+        String appPassword = props.getProperty("imap.app_password");
+        String senderFilterRaw = props.getProperty("sender.filter", "");
+        String subjectContains = props.getProperty("subject.contains", "Payment Received");
+
+        List<String> senderFilters = senderFilterRaw.isBlank()
+            ? List.of()
+            : Arrays.stream(senderFilterRaw.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
+
+        boolean configured = username != null && !username.isBlank()
+            && appPassword != null && !appPassword.isBlank();
+
+        return new PaymentEmailConfig(host, port, username, appPassword, senderFilters, subjectContains, configured);
+    }
+
+    private static int parsePort(String raw, int fallback) {
+        if (raw == null || raw.isBlank()) return fallback;
+        try {
+            return Integer.parseInt(raw.trim());
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    public boolean isConfigured() { return configured; }
+    public String getHost() { return host; }
+    public int getPort() { return port; }
+    public String getUsername() { return username; }
+    public String getAppPassword() { return appPassword; }
+    public List<String> getSenderFilters() { return senderFilters; }
+    public String getSubjectContains() { return subjectContains; }
+}

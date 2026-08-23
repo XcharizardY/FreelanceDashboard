@@ -14,24 +14,35 @@
 
     <VBox styleClass="home-content" VBox.vgrow="ALWAYS" spacing="24.0">
         <padding>
-            <Insets top="0" right="32" bottom="24" left="32"/>
+            <Insets top="24" right="32" bottom="24" left="32"/>
         </padding>
 
-        <!-- Metric Cards Row -->
         <HBox spacing="20.0">
-            <VBox styleClass="metric-card" HBox.hgrow="ALWAYS" spacing="8.0">
-                <Label text="MONTHLY REVENUE" styleClass="metric-label"/>
-                <Label fx:id="revenueLabel" text="0.00" styleClass="metric-value"/>
+            <VBox styleClass="metric-card, metric-card-hero" HBox.hgrow="ALWAYS" spacing="10.0" prefWidth="320.0">
+                <Label text="UNREALIZED PIPELINE" styleClass="metric-label"/>
+                <Label fx:id="pipelineValueLabel" text="0.00" styleClass="metric-value, metric-value-hero"/>
+                <Label fx:id="pipelineRateLabel" text="Loading rate..." styleClass="page-subtitle"/>
             </VBox>
 
-            <VBox styleClass="metric-card" HBox.hgrow="ALWAYS" spacing="8.0">
-                <Label text="ACTIVE PROJECTS" styleClass="metric-label"/>
-                <Label fx:id="activeProjectsLabel" text="0" styleClass="metric-value"/>
-            </VBox>
-
-            <VBox styleClass="metric-card" HBox.hgrow="ALWAYS" spacing="8.0">
-                <Label text="HOURS TRACKED" styleClass="metric-label"/>
-                <Label fx:id="hoursTrackedLabel" text="0.0" styleClass="metric-value"/>
+            <VBox spacing="12.0" HBox.hgrow="ALWAYS">
+                <HBox styleClass="metric-card, metric-card-compact" alignment="CENTER_LEFT" spacing="14.0" VBox.vgrow="ALWAYS">
+                    <VBox HBox.hgrow="ALWAYS">
+                        <Label text="MONTHLY REVENUE" styleClass="metric-label"/>
+                    </VBox>
+                    <Label fx:id="revenueLabel" text="0.00" styleClass="metric-value, metric-value-compact"/>
+                </HBox>
+                <HBox styleClass="metric-card, metric-card-compact" alignment="CENTER_LEFT" spacing="14.0" VBox.vgrow="ALWAYS">
+                    <VBox HBox.hgrow="ALWAYS">
+                        <Label text="ACTIVE PROJECTS" styleClass="metric-label"/>
+                    </VBox>
+                    <Label fx:id="activeProjectsLabel" text="0" styleClass="metric-value, metric-value-compact"/>
+                </HBox>
+                <HBox styleClass="metric-card, metric-card-compact" alignment="CENTER_LEFT" spacing="14.0" VBox.vgrow="ALWAYS">
+                    <VBox HBox.hgrow="ALWAYS">
+                        <Label text="HOURS TRACKED" styleClass="metric-label"/>
+                    </VBox>
+                    <Label fx:id="hoursTrackedLabel" text="0.0" styleClass="metric-value, metric-value-compact"/>
+                </HBox>
             </VBox>
         </HBox>
 
@@ -45,7 +56,7 @@
                 </BarChart>
             </VBox>
 
-            <VBox HBox.hgrow="ALWAYS" styleClass="table-container" style="-fx-padding: 0;">
+            <VBox prefWidth="340.0" minWidth="300.0" maxWidth="380.0" HBox.hgrow="NEVER" styleClass="table-container" style="-fx-padding: 0;">
                 <Label text="RECENT ACTIVITY" styleClass="table-heading" style="-fx-padding: 0 0 10 0;"/>
                 <TableView fx:id="recentActivityTable" styleClass="table-view" VBox.vgrow="ALWAYS">
                     <columns>
