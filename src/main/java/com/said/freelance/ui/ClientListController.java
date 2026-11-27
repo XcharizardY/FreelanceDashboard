@@ -2,6 +2,7 @@ package com.said.freelance.ui;
 
 import com.said.freelance.dao.DatabaseConnection;
 import com.said.freelance.model.Client;
+import com.said.freelance.util.UIUtils;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
@@ -131,7 +132,7 @@ public class ClientListController {
         Dialog<ClientForm> dialog = new Dialog<>();
         dialog.setTitle(existing == null ? "New Client" : "Edit Client");
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-        com.said.freelance.util.UIUtils.applyTheme(dialog.getDialogPane());
+        UIUtils.applyTheme(dialog.getDialogPane());
 
         TextField nameField = new TextField(existing != null ? existing.getName() : "");
         TextField emailField = new TextField(existing != null ? existing.getEmail() : "");
@@ -177,7 +178,7 @@ public class ClientListController {
     }
 
     private void deleteClient(Client client) {
-        boolean confirmed = com.said.freelance.util.UIUtils.showConfirmation(
+        boolean confirmed = UIUtils.showConfirmation(
             "Confirm Delete", "Delete client " + client.getName() + "?");
         if (!confirmed) return;
 
@@ -199,7 +200,7 @@ public class ClientListController {
     }
 
     private void showError(String title, String message) {
-        com.said.freelance.util.UIUtils.showError(title, message);
+        UIUtils.showError(title, message);
     }
 
     /**

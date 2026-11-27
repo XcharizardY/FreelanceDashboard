@@ -42,13 +42,6 @@
 /* ==========================================================================
    Shell & Sidebar
    ========================================================================== */
-.custom-title-bar {
-    -fx-background-color: -color-bg-inset;
-    -fx-padding: 8 16;
-    -fx-border-color: -color-border-default;
-    -fx-border-width: 0 0 1 0;
-}
-
 .sidebar {
     -fx-background-color: -color-bg-default;
     -fx-border-color: -color-border-default;
@@ -67,25 +60,11 @@
     -fx-font-size: 11px;
 }
 
-.logo-icon {
-    -fx-min-width: 32;
-    -fx-min-height: 32;
-    -fx-max-width: 32;
-    -fx-max-height: 32;
-    -fx-alignment: center;
-    -fx-background-color: -color-accent-emphasis;
-    -fx-background-radius: 8;
-    -fx-text-fill: -color-accent-fg;
-    -fx-font-weight: bold;
-    -fx-font-size: 16px;
-}
-
 .sidebar-section-label {
     -fx-text-fill: -color-fg-subtle;
     -fx-font-size: 10px;
     -fx-font-weight: bold;
     -fx-padding: 12 0 6 12;
-    -fx-letter-spacing: 0.5px;
 }
 
 .content-area {
@@ -120,14 +99,6 @@
     -fx-border-color: transparent transparent transparent -color-accent-emphasis;
     -fx-border-width: 0 0 0 3;
     -fx-padding: 10 14 10 11;
-}
-
-.sidebar-btn-muted {
-    -fx-font-size: 12px;
-    -fx-text-fill: -color-fg-subtle;
-}
-.sidebar-btn-muted:hover {
-    -fx-text-fill: -color-fg-default;
 }
 
 /* Nav icons are plain Shape nodes (Rectangle/Circle/Line), not an icon
@@ -307,7 +278,6 @@
     -fx-text-fill: -color-fg-muted;
     -fx-font-size: 11px;
     -fx-font-weight: bold;
-    -fx-letter-spacing: 0.6px;
 }
 .metric-value {
     -fx-text-fill: -color-fg-default;
@@ -671,7 +641,7 @@
 
 .window-btn {
     -fx-background-color: transparent;
-    -fx-text-fill: #7F0002;
+    -fx-text-fill: -color-accent-emphasis;
     -fx-font-weight: bold;
     -fx-cursor: hand;
     -fx-padding: 6 12;
@@ -679,13 +649,13 @@
     -fx-font-size: 11px;
 }
 .window-btn:hover {
-    -fx-background-color: rgba(127, 0, 2, 0.15);
-    -fx-text-fill: #7F0002;
+    -fx-background-color: -color-accent-subtle;
+    -fx-text-fill: -color-accent-emphasis;
 }
 
 .window-btn-close {
     -fx-background-color: transparent;
-    -fx-text-fill: #7F0002;
+    -fx-text-fill: -color-accent-emphasis;
     -fx-font-weight: bold;
     -fx-cursor: hand;
     -fx-padding: 6 14;
@@ -693,16 +663,16 @@
     -fx-font-size: 12px;
 }
 .window-btn-close:hover {
-    -fx-background-color: #7F0002;
-    -fx-text-fill: white;
+    -fx-background-color: -color-accent-emphasis;
+    -fx-text-fill: -color-accent-fg;
 }
 
 /* ==========================================================================
    Notifications (payment receipts, Stealth-organized file alerts)
    ========================================================================== */
 .notification-badge {
-    -fx-background-color: #7F0002;
-    -fx-text-fill: white;
+    -fx-background-color: -color-accent-emphasis;
+    -fx-text-fill: -color-accent-fg;
     -fx-font-size: 10px;
     -fx-font-weight: bold;
     -fx-background-radius: 8;

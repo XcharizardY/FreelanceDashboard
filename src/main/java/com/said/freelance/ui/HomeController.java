@@ -58,20 +58,23 @@ public class HomeController {
         double hourlyRate = FreelanceSettings.standardHourlyRate();
 
         try (Connection conn = DatabaseConnection.getConnection()) {
-            try (ResultSet rs = conn.createStatement().executeQuery(
-                "SELECT SUM(amount) FROM invoices WHERE status = 'Paid' " +
-                "AND strftime('%Y-%m', issue_date) = strftime('%Y-%m', 'now')")) {
+            try (var stmt = conn.createStatement();
+                 ResultSet rs = stmt.executeQuery(
+                     "SELECT SUM(amount) FROM invoices WHERE status = 'Paid' " +
+                     "AND strftime('%Y-%m', issue_date) = strftime('%Y-%m', 'now')")) {
                 if (rs.next()) totalRevenue = rs.getDouble(1);
             }
-            try (ResultSet rs = conn.createStatement().executeQuery("SELECT COUNT(id) FROM projects WHERE status = 'Active'")) {
+            try (var stmt = conn.createStatement();
+                 ResultSet rs = stmt.executeQuery("SELECT COUNT(id) FROM projects WHERE status = 'Active'")) {
                 if (rs.next()) activeProjects = rs.getInt(1);
             }
-            try (ResultSet rs = conn.createStatement().executeQuery("SELECT SUM(duration_hours) FROM time_entries")) {
+            try (var stmt = conn.createStatement();
+                 ResultSet rs = stmt.executeQuery("SELECT SUM(duration_hours) FROM time_entries")) {
                 if (rs.next()) totalHours = rs.getDouble(1);
             }
             unrealizedPipeline = calculateUnrealizedPipeline(conn, hourlyRate);
         } catch (SQLException e) {
-            System.err.println("SQL Exception in loadMetrics()");
+            System.err.println("SQL Exception in loadMetrics(): " + e.getMessage());
         }
 
         if (revenueLabel != null) revenueLabel.setText(String.format("$%,.2f", totalRevenue));
@@ -112,18 +115,25 @@ public class HomeController {
         XYChart.Series<String, Number> series = new XYChart.Series<>();
         series.setName("Revenue");
 
-        String query = "SELECT strftime('%Y-%m', issue_date) as month, SUM(amount) as total " +
-                       "FROM invoices WHERE status = 'Paid' GROUP BY month ORDER BY month ASC LIMIT 6";
+        // Take the six most recent months first, then flip the result back to
+        // ascending order so the chart reads left-to-right. A plain
+        // "ORDER BY month ASC LIMIT 6" would show the oldest six months.
+        String query = "SELECT month, total FROM (" +
+                       "  SELECT strftime('%Y-%m', issue_date) AS month, COALESCE(SUM(amount), 0) AS total " +
+                       "  FROM invoices WHERE status = 'Paid' AND issue_date IS NOT NULL " +
+                       "  GROUP BY month ORDER BY month DESC LIMIT 6" +
+                       ") ORDER BY month ASC";
 
         try (Connection conn = DatabaseConnection.getConnection();
-             ResultSet rs = conn.createStatement().executeQuery(query)) {
+             var statement = conn.createStatement();
+             ResultSet rs = statement.executeQuery(query)) {
             while (rs.next()) {
                 String month = rs.getString("month");
                 double total = rs.getDouble("total");
                 if (month != null) series.getData().add(new XYChart.Data<>(month, total));
             }
         } catch (SQLException e) {
-            System.err.println("SQL Exception in loadChartData()");
+            System.err.println("SQL Exception in loadChartData(): " + e.getMessage());
         }
 
         revenueChart.getData().clear();
@@ -151,7 +161,7 @@ public class HomeController {
             }
             recentActivityTable.setItems(recentEntries);
         } catch (SQLException e) {
-            System.err.println("SQL Exception in loadRecentActivity()");
+            System.err.println("SQL Exception in loadRecentActivity(): " + e.getMessage());
         }
     }
 }

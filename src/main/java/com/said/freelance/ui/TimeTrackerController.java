@@ -5,6 +5,7 @@ import com.said.freelance.dao.TimeSuggestionDao;
 import com.said.freelance.model.Project;
 import com.said.freelance.model.TimeEntry;
 import com.said.freelance.model.TimeSuggestion;
+import com.said.freelance.util.UIUtils;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -48,7 +49,10 @@ public class TimeTrackerController {
     @FXML private Label suggestionSelectionLabel;
 
     // --- State & Data ---
+    /** Selectable in the tracker: projects that are not Completed/Cancelled. */
     private ObservableList<Project> activeProjects = FXCollections.observableArrayList();
+    /** Every project, so suggestions captured under a finished project still resolve. */
+    private ObservableList<Project> allProjects = FXCollections.observableArrayList();
     private ObservableList<TimeEntry> recentEntries = FXCollections.observableArrayList();
     private ObservableList<TimeSuggestion> pendingSuggestions = FXCollections.observableArrayList();
     private final TimeSuggestionDao timeSuggestionDao = new TimeSuggestionDao();
@@ -79,37 +83,74 @@ public class TimeTrackerController {
         suggestionTable.setPlaceholder(new Label("No suggestions waiting for review."));
         suggestionTable.getSelectionModel().selectedItemProperty().addListener((obs, previous, selected) -> populateSuggestionEditor(selected));
         timeSuggestionDao.ensureSchema();
+
+        // The dashboard swaps this view out by removing its root from the
+        // scene. Stop the clock when that happens instead of leaving an
+        // orphaned Timeline running and silently losing the elapsed time.
+        timeTable.sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (newScene == null && isTracking) {
+                stopTimerAndSave();
+            }
+        });
+
         loadActiveProjects();
         loadRecentEntries();
         loadPendingSuggestions();
     }
 
     private void loadActiveProjects() {
+        // Remember the current selections: refreshing the inbox while a timer
+        // is running must not reset the (disabled) project button.
+        Project previousActive = UIUtils.getDropdownValue(projectComboBox);
+        Project previousSuggestion = UIUtils.getDropdownValue(suggestionProjectComboBox);
+
         activeProjects.clear();
-        // Only load projects that aren't completed or cancelled
-        String query = "SELECT * FROM projects WHERE status NOT IN ('Completed', 'Cancelled')";
-        
+        allProjects.clear();
+
+        String query = "SELECT * FROM projects ORDER BY name COLLATE NOCASE";
+
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(query);
              ResultSet rs = pstmt.executeQuery()) {
-            
+
             while (rs.next()) {
                 Double estHours = rs.getObject("estimated_hours") != null ? rs.getDouble("estimated_hours") : null;
-                activeProjects.add(new Project(
+                Project project = new Project(
                     rs.getInt("id"),
                     rs.getString("name"),
                     rs.getInt("client_id"),
                     rs.getString("status"),
                     rs.getString("description"),
                     estHours
-                ));
+                );
+                allProjects.add(project);
+
+                String status = project.getStatus();
+                if (!"Completed".equalsIgnoreCase(status) && !"Cancelled".equalsIgnoreCase(status)) {
+                    activeProjects.add(project);
+                }
             }
-            com.said.freelance.util.UIUtils.populateDropdown(projectComboBox, activeProjects, Project::getName, null, p -> {});
-            com.said.freelance.util.UIUtils.populateDropdown(suggestionProjectComboBox, activeProjects, Project::getName, null, p -> {});
-            
+
+            UIUtils.populateDropdown(projectComboBox, activeProjects, Project::getName,
+                findProjectById(activeProjects, previousActive), p -> {});
+            // Suggestions may belong to a project that has since been
+            // completed/cancelled, so this dropdown offers every project.
+            UIUtils.populateDropdown(suggestionProjectComboBox, allProjects, Project::getName,
+                findProjectById(allProjects, previousSuggestion), p -> {});
+
         } catch (SQLException e) {
-            showError("Could not load active projects", e.getMessage());
+            showError("Could not load projects", e.getMessage());
         }
+    }
+
+    private Project findProjectById(ObservableList<Project> projects, Project previous) {
+        if (previous == null) return null;
+        for (Project project : projects) {
+            if (project.getId() == previous.getId()) {
+                return project;
+            }
+        }
+        return null;
     }
 
     private void loadRecentEntries() {
@@ -158,7 +199,7 @@ public class TimeTrackerController {
         suggestionDescriptionField.setText(suggestion.getSuggestedDescription());
         Project match = null;
         if (suggestion.getProjectId() != null) {
-            for (Project project : activeProjects) {
+            for (Project project : allProjects) {
                 if (project.getId() == suggestion.getProjectId()) {
                     match = project;
                     break;
@@ -166,7 +207,7 @@ public class TimeTrackerController {
             }
         }
         if (match == null) {
-            com.said.freelance.util.UIUtils.clearDropdown(suggestionProjectComboBox);
+            UIUtils.clearDropdown(suggestionProjectComboBox);
         } else {
             suggestionProjectComboBox.setText(match.getName());
             suggestionProjectComboBox.setUserData(match);
@@ -178,7 +219,7 @@ public class TimeTrackerController {
     private void clearSuggestionEditor() {
         if (suggestionTable != null) suggestionTable.getSelectionModel().clearSelection();
         if (suggestionDescriptionField != null) suggestionDescriptionField.clear();
-        if (suggestionProjectComboBox != null) com.said.freelance.util.UIUtils.clearDropdown(suggestionProjectComboBox);
+        if (suggestionProjectComboBox != null) UIUtils.clearDropdown(suggestionProjectComboBox);
         if (suggestionSelectionLabel != null) suggestionSelectionLabel.setText("Select a suggestion to review it.");
     }
 
@@ -191,13 +232,13 @@ public class TimeTrackerController {
     @FXML
     private void handleApproveSuggestion(ActionEvent event) {
         TimeSuggestion selected = suggestionTable.getSelectionModel().getSelectedItem();
-        Project project = com.said.freelance.util.UIUtils.getDropdownValue(suggestionProjectComboBox);
+        Project project = UIUtils.getDropdownValue(suggestionProjectComboBox);
         if (selected == null) {
-            com.said.freelance.util.UIUtils.showWarning("Select a suggestion", "Choose a suggested time block to approve.");
+            UIUtils.showWarning("Select a suggestion", "Choose a suggested time block to approve.");
             return;
         }
         if (project == null) {
-            com.said.freelance.util.UIUtils.showWarning("Project required", "Choose the project that should receive this time entry.");
+            UIUtils.showWarning("Project required", "Choose the project that should receive this time entry.");
             return;
         }
 
@@ -213,7 +254,7 @@ public class TimeTrackerController {
     private void handleDiscardSuggestion(ActionEvent event) {
         TimeSuggestion selected = suggestionTable.getSelectionModel().getSelectedItem();
         if (selected == null) {
-            com.said.freelance.util.UIUtils.showWarning("Select a suggestion", "Choose a suggested time block to discard.");
+            UIUtils.showWarning("Select a suggestion", "Choose a suggested time block to discard.");
             return;
         }
         if (!timeSuggestionDao.discard(selected.getId())) {
@@ -227,9 +268,9 @@ public class TimeTrackerController {
     private void handleStartStop(ActionEvent event) {
         if (!isTracking) {
             // Validation
-            Project selected = com.said.freelance.util.UIUtils.getDropdownValue(projectComboBox);
+            Project selected = UIUtils.getDropdownValue(projectComboBox);
             if (selected == null) {
-                com.said.freelance.util.UIUtils.showWarning("Validation", "Please select a project.");
+                UIUtils.showWarning("Validation", "Please select a project.");
                 return;
             }
 
@@ -250,25 +291,35 @@ public class TimeTrackerController {
             uiTimer.play();
 
         } else {
-            // Stop Timer
-            isTracking = false;
-            uiTimer.stop();
-            LocalDateTime endTime = LocalDateTime.now();
-            
-            // Calculate hours worked
-            long seconds = ChronoUnit.SECONDS.between(startTime, endTime);
-            double hoursWorked = Math.max(seconds / 3600.0, 0.01); // Minimum 0.01 hours to prevent zero-logging
-            
-            saveTimeEntry(hoursWorked);
-
-            // Reset UI
-            startStopBtn.setText("Start Timer");
-            startStopBtn.getStyleClass().remove("btn-danger");
-            startStopBtn.getStyleClass().add("accent");
-            projectComboBox.setDisable(false);
-            taskDescField.setDisable(false);
-            taskDescField.clear();
+            stopTimerAndSave();
         }
+    }
+
+    private void stopTimerAndSave() {
+        if (!isTracking) return;
+
+        isTracking = false;
+        if (uiTimer != null) {
+            uiTimer.stop();
+            uiTimer = null;
+        }
+
+        if (startTime != null) {
+            // Minimum 0.01 hours to prevent zero-logging.
+            long seconds = ChronoUnit.SECONDS.between(startTime, LocalDateTime.now());
+            double hoursWorked = Math.max(seconds / 3600.0, 0.01);
+            saveTimeEntry(hoursWorked);
+            startTime = null;
+        }
+
+        startStopBtn.setText("Start Timer");
+        startStopBtn.getStyleClass().remove("btn-danger");
+        if (!startStopBtn.getStyleClass().contains("accent")) {
+            startStopBtn.getStyleClass().add("accent");
+        }
+        projectComboBox.setDisable(false);
+        taskDescField.setDisable(false);
+        taskDescField.clear();
     }
 
     private void updateTimerUI() {
@@ -282,7 +333,12 @@ public class TimeTrackerController {
     }
 
     private void saveTimeEntry(double hoursWorked) {
-        Project selectedProject = com.said.freelance.util.UIUtils.getDropdownValue(projectComboBox);
+        Project selectedProject = UIUtils.getDropdownValue(projectComboBox);
+        if (selectedProject == null) {
+            showError("Could not save time entry",
+                "The timer's project is no longer available. Re-select a project and start the timer again.");
+            return;
+        }
         String task = taskDescField.getText();
         // NOTE: deliberately local time, not UTC, despite the schema's
         // CURRENT_TIMESTAMP default being UTC-evaluated. Tried switching
@@ -316,6 +372,6 @@ public class TimeTrackerController {
     }
 
     private void showError(String title, String message) {
-        com.said.freelance.util.UIUtils.showError(title, message);
+        UIUtils.showError(title, message);
     }
 }

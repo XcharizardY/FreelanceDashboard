@@ -44,8 +44,9 @@ public class PaymentEmailConfig {
         Properties props = new Properties();
         try (FileInputStream in = new FileInputStream(CONFIG_PATH)) {
             props.load(in);
-        } catch (IOException e) {
-            // No config file yet - polling is simply off until the user creates one.
+        } catch (IOException | IllegalArgumentException e) {
+            // No config file yet (or an unreadable one) - polling is simply
+            // off until the user creates a valid file.
             return new PaymentEmailConfig(null, 993, null, null, List.of(), null, false);
         }
 
@@ -60,7 +61,8 @@ public class PaymentEmailConfig {
             ? List.of()
             : Arrays.stream(senderFilterRaw.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
 
-        boolean configured = username != null && !username.isBlank()
+        boolean configured = host != null && !host.isBlank()
+            && username != null && !username.isBlank()
             && appPassword != null && !appPassword.isBlank();
 
         return new PaymentEmailConfig(host, port, username, appPassword, senderFilters, subjectContains, configured);
@@ -69,7 +71,8 @@ public class PaymentEmailConfig {
     private static int parsePort(String raw, int fallback) {
         if (raw == null || raw.isBlank()) return fallback;
         try {
-            return Integer.parseInt(raw.trim());
+            int port = Integer.parseInt(raw.trim());
+            return (port > 0 && port <= 65535) ? port : fallback;
         } catch (NumberFormatException e) {
             return fallback;
         }

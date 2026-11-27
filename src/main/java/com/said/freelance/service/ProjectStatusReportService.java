@@ -85,8 +85,18 @@ public class ProjectStatusReportService {
     }
 
     private InvoiceSummary paidInvoicesForProject(int projectId) throws SQLException {
-        String sql = "SELECT COUNT(*), COALESCE(SUM(amount), 0) FROM invoices WHERE status = 'Paid' AND id IN (" +
-                     "SELECT DISTINCT invoice_id FROM time_entries WHERE project_id = ? AND invoice_id IS NOT NULL)";
+        // Allocate a multi-project invoice's amount proportionally by tracked
+        // hours, matching HomeController's pipeline calculation. Summing the
+        // full invoice amount for every project it touches would overstate
+        // each project's paid total.
+        String sql = "SELECT COUNT(DISTINCT i.id), " +
+                     "COALESCE(SUM(CASE WHEN totals.total_hours > 0 " +
+                     "THEN i.amount * t.duration_hours / totals.total_hours ELSE 0 END), 0) " +
+                     "FROM invoices i " +
+                     "JOIN time_entries t ON t.invoice_id = i.id AND t.project_id = ? " +
+                     "JOIN (SELECT invoice_id, SUM(duration_hours) AS total_hours FROM time_entries " +
+                     "      WHERE invoice_id IS NOT NULL GROUP BY invoice_id) totals ON totals.invoice_id = i.id " +
+                     "WHERE i.status = 'Paid'";
         try (Connection connection = DatabaseConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, projectId);

@@ -1,27 +1,39 @@
 package com.said.freelance.dao;
 
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Locale;
 
 public class DatabaseConnection {
-    private static final String DB_URL = "jdbc:sqlite:data/freelance.db";
-    private static boolean initialized = false;
+    /** Optional override used by tests/QA runs; defaults to the app's local data file. */
+    private static final String DB_PATH_PROPERTY = "freelance.db.path";
+    private static final String DEFAULT_DB_PATH = "data/freelance.db";
 
-    public static void initialize() {
+    private static volatile boolean initialized = false;
+
+    public static synchronized void initialize() {
         if (initialized) return;
 
-        File dataDir = new File("data");
-        if (!dataDir.exists()) {
-            dataDir.mkdirs();
+        Path databaseFile = Path.of(System.getProperty(DB_PATH_PROPERTY, DEFAULT_DB_PATH)).toAbsolutePath();
+        Path dataDir = databaseFile.getParent();
+        try {
+            if (dataDir != null) {
+                Files.createDirectories(dataDir);
+            }
+        } catch (IOException e) {
+            throw new RuntimeException("Could not create the database directory: " + dataDir, e);
         }
 
-        try (Connection conn = DriverManager.getConnection(DB_URL);
+        try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + databaseFile);
              Statement stmt = conn.createStatement()) {
 
             stmt.execute("PRAGMA foreign_keys = ON");
@@ -50,24 +62,32 @@ public class DatabaseConnection {
             // existing table. Add it defensively; SQLite has no
             // "ADD COLUMN IF NOT EXISTS", so on every subsequent launch this
             // will throw "duplicate column name" - which we deliberately ignore.
-            try {
-                stmt.execute("ALTER TABLE time_entries ADD COLUMN invoice_id INTEGER DEFAULT NULL REFERENCES invoices(id) ON DELETE SET NULL");
-            } catch (SQLException alreadyExists) {
-                // Column already present from a prior run - expected after the first migration.
-            }
+            addColumnIfMissing(conn,
+                "ALTER TABLE time_entries ADD COLUMN invoice_id INTEGER DEFAULT NULL REFERENCES invoices(id) ON DELETE SET NULL");
 
             // Same pattern for estimated_hours on projects.
-            try {
-                stmt.execute("ALTER TABLE projects ADD COLUMN estimated_hours REAL DEFAULT NULL");
-            } catch (SQLException alreadyExists) {
-                // Column already present from a prior run - expected after the first migration.
-            }
+            addColumnIfMissing(conn, "ALTER TABLE projects ADD COLUMN estimated_hours REAL DEFAULT NULL");
 
-            seedSampleDataIfEmpty(stmt);
+            // Must run after the invoice_id migration above: an old database
+            // does not have that column when schema.sql is first applied.
+            stmt.execute("CREATE INDEX IF NOT EXISTS idx_time_entries_invoice ON time_entries(invoice_id)");
+
+            seedSampleDataIfEmpty(conn);
 
             initialized = true;
         } catch (SQLException | IOException e) {
-            throw new RuntimeException("Failed to initialize database", e);
+            throw new RuntimeException("Failed to initialize database at " + databaseFile, e);
+        }
+    }
+
+    private static void addColumnIfMissing(Connection conn, String sql) throws SQLException {
+        try (Statement stmt = conn.createStatement()) {
+            stmt.execute(sql);
+        } catch (SQLException e) {
+            String message = e.getMessage() == null ? "" : e.getMessage().toLowerCase(Locale.ROOT);
+            if (!message.contains("duplicate column")) {
+                throw e;
+            }
         }
     }
 
@@ -78,8 +98,9 @@ public class DatabaseConnection {
      * as soon as any client exists (including a real one the user creates),
      * this check is false on every future launch and never touches data again.
      */
-    private static void seedSampleDataIfEmpty(Statement stmt) {
-        try (var rs = stmt.executeQuery("SELECT COUNT(*) FROM clients")) {
+    private static void seedSampleDataIfEmpty(Connection conn) {
+        try (Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM clients")) {
             if (rs.next() && rs.getInt(1) > 0) {
                 return; // Real (or previously seeded) data already exists - never overwrite it.
             }
@@ -88,24 +109,78 @@ public class DatabaseConnection {
         }
 
         try {
-            stmt.execute("INSERT INTO clients (name, email, company) VALUES " +
-                "('Ava Thompson', 'ava@brightloop.co', 'Bright Loop Studio'), " +
-                "('Marcus Chen', 'marcus@fernbridge.io', 'Fernbridge Consulting')");
+            conn.setAutoCommit(false);
 
-            stmt.execute("INSERT INTO projects (name, client_id, status, description, estimated_hours) VALUES " +
-                "('Brand Website Redesign', 1, 'Active', 'Full redesign of the marketing site and blog.', 40), " +
-                "('Internal Dashboard MVP', 2, 'Active', 'First version of the internal ops dashboard.', 60)");
+            int avaId = insertAndReturnId(conn,
+                "INSERT INTO clients (name, email, company) VALUES (?, ?, ?)",
+                "Ava Thompson", "ava@brightloop.co", "Bright Loop Studio");
+            int marcusId = insertAndReturnId(conn,
+                "INSERT INTO clients (name, email, company) VALUES (?, ?, ?)",
+                "Marcus Chen", "marcus@fernbridge.io", "Fernbridge Consulting");
 
-            stmt.execute("INSERT INTO time_entries (project_id, task_description, duration_hours) VALUES " +
-                "(1, 'Homepage wireframes', 3.5), " +
-                "(1, 'Client feedback revisions', 2.0), " +
-                "(2, 'Database schema planning', 4.25)");
+            int brandProjectId = insertAndReturnId(conn,
+                "INSERT INTO projects (name, client_id, status, description, estimated_hours) VALUES (?, ?, ?, ?, ?)",
+                "Brand Website Redesign", avaId, "Active",
+                "Full redesign of the marketing site and blog.", 40.0);
+            int dashboardProjectId = insertAndReturnId(conn,
+                "INSERT INTO projects (name, client_id, status, description, estimated_hours) VALUES (?, ?, ?, ?, ?)",
+                "Internal Dashboard MVP", marcusId, "Active",
+                "First version of the internal ops dashboard.", 60.0);
 
-            stmt.execute("INSERT INTO invoices (invoice_number, client_id, amount, issue_date, status) VALUES " +
-                "('INV-SAMPLE-001', 1, 550.00, date('now', '-10 days'), 'Paid')");
+            insertTimeEntry(conn, brandProjectId, "Homepage wireframes", 3.5);
+            insertTimeEntry(conn, brandProjectId, "Client feedback revisions", 2.0);
+            insertTimeEntry(conn, dashboardProjectId, "Database schema planning", 4.25);
+
+            try (PreparedStatement invoice = conn.prepareStatement(
+                "INSERT INTO invoices (invoice_number, client_id, amount, issue_date, status) " +
+                "VALUES (?, ?, ?, date('now', '-10 days'), 'Paid')")) {
+                invoice.setString(1, "INV-SAMPLE-001");
+                invoice.setInt(2, avaId);
+                invoice.setDouble(3, 550.00);
+                invoice.executeUpdate();
+            }
+
+            conn.commit();
         } catch (SQLException e) {
+            try {
+                conn.rollback();
+            } catch (SQLException rollbackFailure) {
+                e.addSuppressed(rollbackFailure);
+            }
             // Non-fatal: a failed seed just means an emptier app on first run, not a broken one.
             System.err.println("Warning: could not seed sample data - " + e.getMessage());
+        } finally {
+            try {
+                conn.setAutoCommit(true);
+            } catch (SQLException ignored) {
+                // The connection is about to be closed; nothing useful to do here.
+            }
+        }
+    }
+
+    private static int insertAndReturnId(Connection conn, String sql, Object... values) throws SQLException {
+        try (PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            for (int i = 0; i < values.length; i++) {
+                stmt.setObject(i + 1, values[i]);
+            }
+            stmt.executeUpdate();
+            try (ResultSet keys = stmt.getGeneratedKeys()) {
+                if (keys.next()) {
+                    return keys.getInt(1);
+                }
+            }
+        }
+        throw new SQLException("No generated key returned for: " + sql);
+    }
+
+    private static void insertTimeEntry(Connection conn, int projectId, String description, double hours)
+            throws SQLException {
+        try (PreparedStatement stmt = conn.prepareStatement(
+            "INSERT INTO time_entries (project_id, task_description, duration_hours) VALUES (?, ?, ?)")) {
+            stmt.setInt(1, projectId);
+            stmt.setString(2, description);
+            stmt.setDouble(3, hours);
+            stmt.executeUpdate();
         }
     }
 
@@ -113,7 +188,8 @@ public class DatabaseConnection {
         if (!initialized) {
             initialize();
         }
-        Connection conn = DriverManager.getConnection(DB_URL);
+        Path databaseFile = Path.of(System.getProperty(DB_PATH_PROPERTY, DEFAULT_DB_PATH)).toAbsolutePath();
+        Connection conn = DriverManager.getConnection("jdbc:sqlite:" + databaseFile);
         try (Statement stmt = conn.createStatement()) {
             stmt.execute("PRAGMA foreign_keys = ON");
             stmt.execute("PRAGMA busy_timeout = 5000");

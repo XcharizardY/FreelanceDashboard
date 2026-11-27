@@ -8,6 +8,7 @@ import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.scene.image.Image;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
@@ -24,11 +25,22 @@ public class Main extends Application {
     public void start(Stage primaryStage) {
         try {
             DatabaseConnection.initialize();
-            paymentWebhookSandbox.startIfEnabled();
+        } catch (RuntimeException e) {
+            showFatalError("Database Error", "Freelance OS could not open its local database.", e);
+            return;
+        }
 
+        // QA-only and fail-soft: a port conflict here must not stop the app.
+        paymentWebhookSandbox.startIfEnabled();
+
+        try {
             Application.setUserAgentStylesheet(new PrimerDark().getUserAgentStylesheet());
 
-            Parent root = FXMLLoader.load(getClass().getResource("/fxml/dashboard.fxml"));
+            URL dashboardUrl = getClass().getResource("/fxml/dashboard.fxml");
+            if (dashboardUrl == null) {
+                throw new IllegalStateException("dashboard.fxml was not found on the classpath");
+            }
+            Parent root = FXMLLoader.load(dashboardUrl);
             Scene scene = new Scene(root, 1080, 720);
 
             // Brand the taskbar/window icon with the app's logo asset instead
@@ -42,9 +54,9 @@ public class Main extends Application {
                 System.err.println("Warning: /logo.png not found on classpath - using default window icon.");
             }
 
-            // Remove the default Windows Title Bar
+            // Remove the default Windows title bar.
             primaryStage.initStyle(StageStyle.UNDECORATED);
-            
+
             primaryStage.setTitle("Freelance OS");
             primaryStage.setScene(scene);
             primaryStage.setMinWidth(900);
@@ -58,9 +70,17 @@ public class Main extends Application {
             SystemTrayService.getInstance().install(primaryStage);
 
         } catch (Exception e) {
-            e.printStackTrace();
-            System.err.println("Fatal Error: Could not load dashboard.fxml");
+            showFatalError("Startup Error", "Freelance OS could not open its main window.", e);
         }
+    }
+
+    private void showFatalError(String title, String message, Exception error) {
+        error.printStackTrace();
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setTitle("Freelance OS");
+        alert.setHeaderText(title);
+        alert.setContentText(message + "\n\n" + (error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage()));
+        alert.showAndWait();
     }
 
     @Override

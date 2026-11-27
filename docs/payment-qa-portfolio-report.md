@@ -10,7 +10,7 @@ The QA objective is to prove that signed payment signals are authenticated, clas
 
 ### Local-only sandbox
 
-`PaymentWebhookSandbox` starts only when the `payment.qa.sandbox` JVM property is `true` and binds Javalin to `127.0.0.1`. Its test endpoint is `POST /qa/mock-webhook`; it is not part of the production payment path.
+`PaymentWebhookSandbox` starts only when the `payment.qa.sandbox` JVM property or the `PAYMENT_QA_SANDBOX` environment variable is `true`, and binds Javalin to `127.0.0.1`. The `qa-sandbox` Maven profile passes the JVM property to the forked app process (`mvn javafx:run -Pqa-sandbox`). Its test endpoint is `POST /qa/mock-webhook`; it is not part of the production payment path.
 
 ### Endpoint security
 
@@ -24,13 +24,13 @@ The `message_id` column has a `UNIQUE` constraint. `PaymentEventDao` treats a un
 
 ### State separation and transactional update
 
-`PaymentEventDao.recordEvent()` calculates one of these event states before changing an invoice:
+`PaymentEventDao.recordEvent()` classifies against the invoice's *remaining* balance, not just its original total. Prior `MATCHED` and `PARTIAL` events for the same invoice reduce that balance, so a partial payment followed by the remainder correctly completes the invoice.
 
 | Condition | Ledger status | Invoice action |
 | --- | --- | --- |
-| Exact amount | `MATCHED` | Mark Paid after the event inserts |
-| Positive amount below total | `PARTIAL` | No status update |
-| Non-positive or above total | `REJECTED` | No status update |
+| Amount equals the remaining balance | `MATCHED` | Mark Paid after the event inserts |
+| Positive amount below the remaining balance | `PARTIAL` | No status update |
+| Non-positive, above the remaining balance, or invoice already covered | `REJECTED` | No status update |
 | Invoice not found | `UNMATCHED` | No status update |
 
 The ledger insert and the `MATCHED` invoice update share one SQLite transaction. The invoice update is guarded by a successful event insert, so a duplicate cannot repeat it.
@@ -48,7 +48,7 @@ The verified pass used `INV-SAMPLE-001` for 550.00 and HMAC-signed JSON sent to 
 | 5 | Orphan | `INV-ORPHAN-999`, 100.00, valid HMAC | HTTP 404; `UNMATCHED` | HTTP 404, `{"status":"UNMATCHED",...}` | Verified—an `UNMATCHED` ledger row was inserted. |
 | 6 | Idempotency | Reuse the same valid `messageId` on two otherwise identical requests | First request accepted; second HTTP 200, `DUPLICATE`; one ledger row; one invoice mutation | First: HTTP 200, `MATCHED`; replay: HTTP 200, `DUPLICATE` | Verified—one `message_id` ledger row was present and the invoice was marked `Paid` once. |
 
-> The happy-path request was sent first, so the invoice was already `Paid` during scenarios 3 and 4. Those cases prove that their handlers do not mutate the invoice, but a fully isolated suite should use a fresh open invoice for each scenario when asserting the final invoice state.
+> The happy-path request was sent first, so the invoice was already `Paid` during scenarios 3 and 4. With cumulative reconciliation those later signals are now classified `REJECTED` rather than `PARTIAL`/overpayment, because no balance remains. A fully isolated suite should use a fresh open invoice for each scenario when asserting the final invoice state. Partial-then-remainder completion and post-payment rejection are covered by the local smoke checks in the project's development verification.
 
 ## 4. Idempotency Verification
 

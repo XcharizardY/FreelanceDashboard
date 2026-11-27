@@ -14,7 +14,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
-import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.StackPane;
@@ -25,11 +24,12 @@ import javafx.util.Duration;
 import java.awt.Desktop;
 import java.io.File;
 import java.io.IOException;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class DashboardController {
 
-    @FXML private AnchorPane rootPane;
     @FXML private VBox sidebar;
     @FXML private HBox dragRegion;
     @FXML private Button btnMinimize;
@@ -53,7 +53,7 @@ public class DashboardController {
     private final DocumentWatcherService documentWatcherService = new DocumentWatcherService();
     private final PaymentEmailPoller paymentEmailPoller = new PaymentEmailPoller();
     private List<ProjectDocument> latestNewDocuments = List.of();
-    private int lastSeenCount = 0;
+    private final Set<Integer> seenDocumentIds = new HashSet<>();
 
     private double xOffset = 0;
     private double yOffset = 0;
@@ -90,9 +90,12 @@ public class DashboardController {
      */
     private void setupPaymentReconciler() {
         paymentEmailPoller.setPeriod(Duration.seconds(60));
+        // An unexpected failure should delay the next poll, not silently
+        // stop reconciliation for the rest of the session.
+        paymentEmailPoller.setRestartOnFailure(true);
         paymentEmailPoller.setOnSucceeded(e -> {
-            @SuppressWarnings("unchecked")
-            List<PaymentEvent> newEvents = (List<PaymentEvent>) e.getSource().getValue();
+            List<PaymentEvent> newEvents = paymentEmailPoller.getValue();
+            if (newEvents == null) return;
             for (PaymentEvent event : newEvents) {
                 showToast("Invoice " + event.getInvoiceNumber(), describePaymentEvent(event));
             }
@@ -125,23 +128,31 @@ public class DashboardController {
         btnNotifications.setOnAction(e -> showNotificationPopup());
 
         documentWatcherService.setPeriod(Duration.seconds(10));
+        documentWatcherService.setRestartOnFailure(true);
         documentWatcherService.setOnSucceeded(e -> {
-            @SuppressWarnings("unchecked")
-            List<ProjectDocument> newDocs = (List<ProjectDocument>) e.getSource().getValue();
+            List<ProjectDocument> newDocs = documentWatcherService.getValue();
+            if (newDocs == null) return;
+
+            // Track IDs rather than just a count: if a document is processed
+            // externally (or in the popup) between polls, a count comparison
+            // can miss the next genuinely new file.
+            List<ProjectDocument> arrived = newDocs.stream()
+                .filter(doc -> !seenDocumentIds.contains(doc.getId()))
+                .toList();
+
             latestNewDocuments = newDocs;
             updateBadge(newDocs.size());
 
-            if (newDocs.size() > lastSeenCount) {
-                // Only toast for documents that arrived since the last poll,
-                // not the whole backlog every cycle.
-                int arrivedCount = newDocs.size() - lastSeenCount;
-                ProjectDocument mostRecent = newDocs.get(0);
-                String body = arrivedCount == 1
+            if (!arrived.isEmpty()) {
+                ProjectDocument mostRecent = arrived.get(0);
+                String body = arrived.size() == 1
                     ? mostRecent.getDisplayLabel()
-                    : arrivedCount + " files organized, latest: " + mostRecent.getFileName();
+                    : arrived.size() + " files organized, latest: " + mostRecent.getFileName();
                 showToast("Stealth Organizer", body);
             }
-            lastSeenCount = newDocs.size();
+
+            seenDocumentIds.clear();
+            newDocs.forEach(doc -> seenDocumentIds.add(doc.getId()));
         });
         documentWatcherService.setOnFailed(e ->
             System.err.println("DocumentWatcherService failed: " + documentWatcherService.getException()));
@@ -173,9 +184,11 @@ public class DashboardController {
         // tray, so mirror it as a native OS balloon in that case only -
         // when the window is actually showing, the in-app toast above
         // already covers it and a second balloon would just be noise.
-        Stage stage = (Stage) toastContainer.getScene().getWindow();
-        if (stage != null && !stage.isShowing()) {
-            SystemTrayService.getInstance().notify(title, body);
+        if (toastContainer.getScene() != null) {
+            Stage stage = (Stage) toastContainer.getScene().getWindow();
+            if (stage != null && !stage.isShowing()) {
+                SystemTrayService.getInstance().notify(title, body);
+            }
         }
 
         PauseTransition dismiss = new PauseTransition(Duration.seconds(5));
@@ -207,7 +220,9 @@ public class DashboardController {
 
         popup.getContent().add(list);
 
+        if (btnNotifications.getScene() == null) return;
         var bounds = btnNotifications.localToScreen(btnNotifications.getBoundsInLocal());
+        if (bounds == null) return;
         popup.show(btnNotifications.getScene().getWindow(), bounds.getMinX() - 250, bounds.getMaxY() + 6);
     }
 
@@ -215,10 +230,11 @@ public class DashboardController {
     private void openDocument(ProjectDocument doc, Popup popup) {
         File file = new File(doc.getFilePath());
         try {
-            if (file.exists() && Desktop.isDesktopSupported()) {
+            if (file.exists() && Desktop.isDesktopSupported()
+                    && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
                 Desktop.getDesktop().open(file);
             } else {
-                System.err.println("Cannot open document, file missing: " + doc.getFilePath());
+                System.err.println("Cannot open document, file missing or desktop open unsupported: " + doc.getFilePath());
             }
         } catch (IOException ex) {
             System.err.println("Failed to open " + doc.getFilePath() + ": " + ex.getMessage());
@@ -230,7 +246,7 @@ public class DashboardController {
             latestNewDocuments = latestNewDocuments.stream()
                 .filter(d -> d.getId() != doc.getId())
                 .toList();
-            lastSeenCount = latestNewDocuments.size();
+            seenDocumentIds.remove(doc.getId());
             updateBadge(latestNewDocuments.size());
 
             popup.hide();
@@ -243,9 +259,26 @@ public class DashboardController {
         makeDraggable(sidebar);
         makeDraggable(dragRegion);
 
+        SystemTrayService tray = SystemTrayService.getInstance();
+
+        // initialize() runs before the FXML root is attached to a Scene, so
+        // the Stage only becomes available once the scene property is set.
+        // The window is undecorated, but Alt+F4 still fires a close request;
+        // keep the same "minimize to tray" behavior instead of leaving a
+        // running process with no visible window and no way back.
+        btnClose.sceneProperty().addListener((obs, oldScene, newScene) -> {
+            if (newScene != null && newScene.getWindow() instanceof Stage stage) {
+                stage.setOnCloseRequest(event -> {
+                    if (tray.isInstalled()) {
+                        event.consume();
+                        tray.minimizeToTray();
+                    }
+                });
+            }
+        });
+
         btnClose.setOnAction(e -> {
             Stage stage = (Stage) btnClose.getScene().getWindow();
-            SystemTrayService tray = SystemTrayService.getInstance();
             if (tray.isInstalled()) {
                 // Hide to the tray instead of quitting - the background
                 // pollers (payment reconciler, document watcher) keep
@@ -276,8 +309,13 @@ public class DashboardController {
     }
 
     private void loadView(String fxmlPath) {
+        java.net.URL resource = getClass().getResource(fxmlPath);
+        if (resource == null) {
+            System.err.println("CRITICAL UI ERROR: Missing view resource " + fxmlPath);
+            return;
+        }
         try {
-            FXMLLoader loader = new FXMLLoader(getClass().getResource(fxmlPath));
+            FXMLLoader loader = new FXMLLoader(resource);
             Node view = loader.load();
             contentArea.getChildren().setAll(view);
         } catch (IOException e) {

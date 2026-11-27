@@ -93,4 +93,26 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- Opt-in local QA sandbox. The javafx-maven-plugin forks the app
+             JVM, so -Dpayment.qa.sandbox=true on the Maven command line does
+             not reach it; the plugin has to pass the option to the child. -->
+        <profile>
+            <id>qa-sandbox</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.openjfx</groupId>
+                        <artifactId>javafx-maven-plugin</artifactId>
+                        <configuration>
+                            <options>
+                                <option>-Dpayment.qa.sandbox=true</option>
+                            </options>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

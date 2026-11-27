@@ -167,8 +167,15 @@ public class UIUtils {
 
         Button yesBtn = (Button) alert.getDialogPane().lookupButton(ButtonType.YES);
         Button noBtn = (Button) alert.getDialogPane().lookupButton(ButtonType.NO);
-        if (yesBtn != null) yesBtn.getStyleClass().add("btn-danger");
-        if (noBtn != null) noBtn.getStyleClass().add("btn-secondary");
+        if (yesBtn != null) {
+            yesBtn.getStyleClass().add("btn-danger");
+            yesBtn.setDefaultButton(false);
+        }
+        if (noBtn != null) {
+            noBtn.getStyleClass().add("btn-secondary");
+            // Destructive action: Enter should cancel, not delete.
+            noBtn.setDefaultButton(true);
+        }
 
         Optional<ButtonType> result = alert.showAndWait();
         return result.isPresent() && result.get() == ButtonType.YES;

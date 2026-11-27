@@ -3,6 +3,7 @@ package com.said.freelance.ui;
 import com.said.freelance.dao.DatabaseConnection;
 import com.said.freelance.model.Client;
 import com.said.freelance.model.Invoice;
+import com.said.freelance.util.UIUtils;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
@@ -211,7 +212,7 @@ public class InvoiceController {
               "its hours will become unbilled again and may appear on a future invoice for this client."
             : "Delete invoice " + invoice.getInvoiceNumber() + "?";
 
-        boolean confirmed = com.said.freelance.util.UIUtils.showConfirmation("Confirm Delete", message);
+        boolean confirmed = UIUtils.showConfirmation("Confirm Delete", message);
         if (!confirmed) return;
 
         try (Connection conn = DatabaseConnection.getConnection();
@@ -234,7 +235,7 @@ public class InvoiceController {
         Dialog<InvoiceForm> dialog = new Dialog<>();
         dialog.setTitle("Create Invoice");
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-        com.said.freelance.util.UIUtils.applyTheme(dialog.getDialogPane());
+        UIUtils.applyTheme(dialog.getDialogPane());
 
         Button clientBox = new Button();
         clientBox.setMaxWidth(Double.MAX_VALUE);
@@ -248,12 +249,12 @@ public class InvoiceController {
         Label amountHint = new Label();
         amountHint.setStyle("-fx-text-fill: -color-danger-fg; -fx-font-size: 11px;");
 
-        com.said.freelance.util.UIUtils.populateDropdown(
+        UIUtils.populateDropdown(
             statusBox, java.util.List.of("Draft", "Sent"), s -> s, "Draft", s -> {}
         );
 
         Client firstClient = clientList.isEmpty() ? null : clientList.get(0);
-        com.said.freelance.util.UIUtils.populateDropdown(
+        UIUtils.populateDropdown(
             clientBox, clientList, Client::getName, firstClient,
             client -> {
                 if (client != null) {
@@ -273,18 +274,18 @@ public class InvoiceController {
         grid.add(clientBox, 1, 0);
         grid.add(new Label("Amount *"), 0, 1);
         grid.add(amountField, 1, 1);
-        grid.add(amountHint, 1, 5);
-        grid.add(new Label("Issue Date"), 0, 2);
-        grid.add(datePicker, 1, 2);
-        grid.add(new Label("Status"), 0, 3);
-        grid.add(statusBox, 1, 3);
-        grid.add(hoursLabel, 1, 4);
+        grid.add(amountHint, 1, 2);
+        grid.add(new Label("Issue Date"), 0, 3);
+        grid.add(datePicker, 1, 3);
+        grid.add(new Label("Status"), 0, 4);
+        grid.add(statusBox, 1, 4);
+        grid.add(hoursLabel, 1, 5);
         dialog.getDialogPane().setContent(grid);
 
         Button okButton = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
         okButton.getStyleClass().addAll("button", "accent");
         Runnable validate = () -> {
-            Client selected = com.said.freelance.util.UIUtils.getDropdownValue(clientBox);
+            Client selected = UIUtils.getDropdownValue(clientBox);
             double amount = parseAmount(amountField.getText());
             boolean valid = selected != null && amount > 0;
             okButton.setDisable(!valid);
@@ -307,13 +308,13 @@ public class InvoiceController {
 
         dialog.setResultConverter(button -> {
             if (button != ButtonType.OK) return null;
-            Client client = com.said.freelance.util.UIUtils.getDropdownValue(clientBox);
+            Client client = UIUtils.getDropdownValue(clientBox);
             double amount = parseAmount(amountField.getText());
             if (client == null || amount <= 0) return null;
             String date = datePicker.getValue() != null
                 ? datePicker.getValue().format(DateTimeFormatter.ISO_LOCAL_DATE)
                 : LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE);
-            String status = com.said.freelance.util.UIUtils.<String>getDropdownValue(statusBox);
+            String status = UIUtils.<String>getDropdownValue(statusBox);
             return new InvoiceForm(client.getId(), amount, date, status != null ? status : "Draft");
         });
 
@@ -324,21 +325,40 @@ public class InvoiceController {
         String invoiceNumber = generateInvoiceNumber();
 
         String query = "INSERT INTO invoices (invoice_number, client_id, amount, issue_date, status) VALUES (?, ?, ?, ?, ?)";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(query, java.sql.Statement.RETURN_GENERATED_KEYS)) {
-            pstmt.setString(1, invoiceNumber);
-            pstmt.setInt(2, form.clientId());
-            pstmt.setDouble(3, form.amount());
-            pstmt.setString(4, form.issueDate());
-            pstmt.setString(5, form.status());
-            pstmt.executeUpdate();
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            // Insert the invoice and attach the unbilled hours atomically: a
+            // failure halfway through must not leave an invoice with its
+            // hours still marked as unbilled (which would re-bill them).
+            conn.setAutoCommit(false);
+            try {
+                int newInvoiceId;
+                try (PreparedStatement pstmt = conn.prepareStatement(query, java.sql.Statement.RETURN_GENERATED_KEYS)) {
+                    pstmt.setString(1, invoiceNumber);
+                    pstmt.setInt(2, form.clientId());
+                    pstmt.setDouble(3, form.amount());
+                    pstmt.setString(4, form.issueDate());
+                    pstmt.setString(5, form.status());
+                    pstmt.executeUpdate();
 
-            int newInvoiceId;
-            try (ResultSet keys = pstmt.getGeneratedKeys()) {
-                newInvoiceId = keys.next() ? keys.getInt(1) : -1;
-            }
-            if (newInvoiceId > 0) {
-                markHoursAsBilled(form.clientId(), newInvoiceId);
+                    try (ResultSet keys = pstmt.getGeneratedKeys()) {
+                        if (!keys.next()) {
+                            throw new SQLException("The database did not return the new invoice id.");
+                        }
+                        newInvoiceId = keys.getInt(1);
+                    }
+                }
+
+                markHoursAsBilled(conn, form.clientId(), newInvoiceId);
+                conn.commit();
+            } catch (SQLException e) {
+                try {
+                    conn.rollback();
+                } catch (SQLException rollbackFailure) {
+                    e.addSuppressed(rollbackFailure);
+                }
+                throw e;
+            } finally {
+                conn.setAutoCommit(true);
             }
 
             loadInvoices();
@@ -363,17 +383,14 @@ public class InvoiceController {
      * Attaches every currently-unbilled time entry for this client's projects
      * to the newly created invoice, so future invoices won't double-count them.
      */
-    private void markHoursAsBilled(int clientId, int invoiceId) {
+    private void markHoursAsBilled(Connection conn, int clientId, int invoiceId) throws SQLException {
         String query = "UPDATE time_entries SET invoice_id = ? " +
                        "WHERE invoice_id IS NULL AND project_id IN " +
                        "(SELECT id FROM projects WHERE client_id = ?)";
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(query)) {
+        try (PreparedStatement pstmt = conn.prepareStatement(query)) {
             pstmt.setInt(1, invoiceId);
             pstmt.setInt(2, clientId);
             pstmt.executeUpdate();
-        } catch (SQLException e) {
-            showError("Invoice created, but could not mark hours as billed", e.getMessage());
         }
     }
 
@@ -422,7 +439,9 @@ public class InvoiceController {
     private double parseAmount(String text) {
         if (text == null || text.isBlank()) return 0;
         try {
-            return Double.parseDouble(text.trim().replace(",", ""));
+            double amount = Double.parseDouble(text.trim().replace(",", ""));
+            // Reject NaN/Infinity (e.g. "1e309") so they can never reach SQLite.
+            return Double.isFinite(amount) ? amount : 0;
         } catch (NumberFormatException e) {
             return 0;
         }
@@ -482,7 +501,7 @@ public class InvoiceController {
     }
 
     private void showError(String title, String message) {
-        com.said.freelance.util.UIUtils.showError(title, message);
+        UIUtils.showError(title, message);
     }
 
     private record InvoiceForm(int clientId, double amount, String issueDate, String status) {}

@@ -131,7 +131,9 @@ public class PaymentEmailPoller extends ScheduledService<List<PaymentEvent>> {
             if (result.inserted()) {
                 newlyRecorded.add(result.event());
             }
-        } catch (MessagingException e) {
+        } catch (Exception e) {
+            // A single malformed message must not abort the whole poll or
+            // stop ScheduledService from running the next cycle.
             System.err.println("PaymentEmailPoller: could not read message - " + e.getMessage());
         }
     }
@@ -144,14 +146,13 @@ public class PaymentEmailPoller extends ScheduledService<List<PaymentEvent>> {
     /** Flattens a (possibly multipart) message down to its plain-text content. */
     private String extractText(Message message) {
         try {
-            Object content = message.getContent();
-            return extractText(content, message.getContentType());
+            return extractText(message.getContent());
         } catch (Exception e) {
             return "";
         }
     }
 
-    private String extractText(Object content, String contentType) throws Exception {
+    private String extractText(Object content) throws Exception {
         if (content instanceof String s) {
             return s;
         }
@@ -159,10 +160,11 @@ public class PaymentEmailPoller extends ScheduledService<List<PaymentEvent>> {
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < multipart.getCount(); i++) {
                 BodyPart part = multipart.getBodyPart(i);
+                Object partContent = part.getContent();
                 if (part.isMimeType("text/plain") || part.isMimeType("text/html")) {
-                    sb.append(extractText(part.getContent(), part.getContentType())).append("\n");
-                } else if (part.getContent() instanceof Multipart nested) {
-                    sb.append(extractText(nested, part.getContentType())).append("\n");
+                    sb.append(extractText(partContent)).append("\n");
+                } else if (partContent instanceof Multipart nested) {
+                    sb.append(extractText(nested)).append("\n");
                 }
             }
             return sb.toString();

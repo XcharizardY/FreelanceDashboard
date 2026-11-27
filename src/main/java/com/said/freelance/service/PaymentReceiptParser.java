@@ -15,15 +15,25 @@ import java.util.regex.Pattern;
 public class PaymentReceiptParser {
 
     // Matches this app's own generated invoice numbers (INV-2026-001) as well
-    // as a looser "Invoice #<token>" / "invoice: <token>" phrasing so manually
-    // typed invoice numbers in a receipt still match.
+    // as explicit "Invoice #<token>" / "Invoice Number: <token>" phrasing.
+    // The second alternative deliberately requires a '#' or ':' separator:
+    // without one, ordinary prose like "Invoice total: $550.00" would treat
+    // "total" as the invoice number.
     private static final Pattern INVOICE_NUMBER = Pattern.compile(
-        "\\b(INV-\\d{4}-\\d{3,})\\b|(?:invoice|inv)\\s*[#:]?\\s*([A-Za-z0-9-]{4,})",
+        "\\b(INV-\\d{4}-\\d{3,})\\b" +
+        "|(?:invoice|inv)\\s*(?:#|:)\\s*([A-Za-z0-9][A-Za-z0-9-]{3,})" +
+        "|(?:invoice|inv)\\s+(?:number|no\\.?)\\s*[:#]?\\s*([A-Za-z0-9][A-Za-z0-9-]{3,})",
         Pattern.CASE_INSENSITIVE
     );
 
+    // Accepts "$1,234.56", "$1234.56", "USD 550.00" and "550.00 USD".
+    // The two numeric alternatives are intentional: the comma-grouped branch
+    // handles thousands separators, while the plain \d+ branch handles
+    // unseparated values such as $1234.56 without truncating them to $123.
     private static final Pattern AMOUNT = Pattern.compile(
-        "\\$\\s?([0-9]{1,3}(?:,[0-9]{3})*(?:\\.[0-9]{2})?)"
+        "(?:\\$\\s*|\\bUSD\\s*)((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d{1,2})?)" +
+        "|\\b((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d{1,2})?)\\s*USD\\b",
+        Pattern.CASE_INSENSITIVE
     );
 
     public record ParsedPayment(String invoiceNumber, double amount) {}
@@ -35,15 +45,18 @@ public class PaymentReceiptParser {
         if (!invoiceMatcher.find()) {
             return Optional.empty();
         }
-        String invoiceNumber = invoiceMatcher.group(1) != null ? invoiceMatcher.group(1) : invoiceMatcher.group(2);
+        String invoiceNumber = invoiceMatcher.group(1);
+        if (invoiceNumber == null) invoiceNumber = invoiceMatcher.group(2);
+        if (invoiceNumber == null) invoiceNumber = invoiceMatcher.group(3);
 
         Matcher amountMatcher = AMOUNT.matcher(haystack);
         if (!amountMatcher.find()) {
             return Optional.empty();
         }
+        String rawAmount = amountMatcher.group(1) != null ? amountMatcher.group(1) : amountMatcher.group(2);
         double amount;
         try {
-            amount = Double.parseDouble(amountMatcher.group(1).replace(",", ""));
+            amount = Double.parseDouble(rawAmount.replace(",", ""));
         } catch (NumberFormatException e) {
             return Optional.empty();
         }

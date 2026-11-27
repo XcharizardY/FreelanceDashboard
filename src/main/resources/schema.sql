@@ -58,6 +58,25 @@ CREATE TABLE IF NOT EXISTS time_suggestions (
 CREATE INDEX IF NOT EXISTS idx_time_suggestions_pending
     ON time_suggestions(status, ended_at DESC);
 
+-- Files routed in by the optional FileOrganizerStealth tray app. The Python
+-- side creates this table defensively too, so a fresh clone works either way.
+CREATE TABLE IF NOT EXISTS project_documents (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER,
+    client_id INTEGER,
+    file_name TEXT NOT NULL,
+    file_path TEXT NOT NULL,
+    file_type TEXT,
+    category TEXT,
+    status TEXT DEFAULT 'NEW',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(project_id) REFERENCES projects(id) ON DELETE SET NULL,
+    FOREIGN KEY(client_id) REFERENCES clients(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_project_documents_status
+    ON project_documents(status, created_at DESC);
+
 -- Immutable ledger of incoming payment signals, from either the IMAP
 -- receipt poller (source='IMAP') or the localhost-only QA sandbox
 -- (source='QA_SANDBOX'). message_id is the email Message-ID header for
@@ -74,3 +93,11 @@ CREATE TABLE IF NOT EXISTS payment_events (
     raw_receipt TEXT,
     processed_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Keep the dashboard's per-client/per-project lookups cheap as data grows.
+CREATE INDEX IF NOT EXISTS idx_projects_client ON projects(client_id);
+CREATE INDEX IF NOT EXISTS idx_invoices_client ON invoices(client_id);
+CREATE INDEX IF NOT EXISTS idx_time_entries_project ON time_entries(project_id);
+-- idx_time_entries_invoice is created by DatabaseConnection after its
+-- invoice_id migration, because old databases don't have that column yet.
+CREATE INDEX IF NOT EXISTS idx_payment_events_invoice ON payment_events(invoice_number);

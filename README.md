@@ -17,7 +17,7 @@ A desktop app for freelancers to manage clients, projects, time tracking, and in
 
 - **Java 25**
 - **JavaFX 17.0.6** (`javafx-controls`, `javafx-fxml`)
-- **[AtlantaFX](https://github.com/mkpaz/atlantafx) 2.0.1** — PrimerDark/PrimerLight theming
+- **[AtlantaFX](https://github.com/mkpaz/atlantafx) 2.0.1** — PrimerDark base with the app's dark brand theme
 - **SQLite** (via `sqlite-jdbc` 3.42.0.0) — local, file-based database, no server required
 - **Maven** — build and dependency management
 
@@ -54,16 +54,17 @@ Compiled classes and resources land in `target/`.
 src/main/java/com/said/freelance/
 ├── Main.java                  # Application entry point
 ├── Launcher.java              # Delegates to Main (works around a javafx-maven-plugin quirk)
-├── dao/
-│   └── DatabaseConnection.java  # SQLite connection + schema initialization
-├── model/                     # Client, Project, Invoice, TimeEntry
+├── config/                    # Local settings + IMAP receipt configuration
+├── dao/                       # SQLite access (connection, invoices, suggestions, documents)
+├── model/                     # Client, Project, Invoice, TimeEntry, PaymentEvent, ...
+├── service/                   # Pollers, payment reconciliation, reports, system tray
 ├── ui/                        # One controller per screen
 └── util/
     └── UIUtils.java           # Shared dialog/alert/dropdown helpers
 
 src/main/resources/
 ├── fxml/                      # One FXML view per screen
-├── css/app.css                # App-wide styling (brand accent, dark/light theme support)
+├── css/app.css                # App-wide dark brand styling
 ├── schema.sql                 # Database schema, run on every startup (idempotent)
 └── logo.png                   # App icon / branding
 ```
@@ -74,7 +75,13 @@ Your data lives in `data/freelance.db`, a local SQLite file — nothing leaves y
 
 ## Payment QA
 
-See the [Payment Webhook QA Portfolio Report](docs/payment-qa-portfolio-report.md) for the localhost-only sandbox architecture and verified reconciliation and idempotency scenarios.
+The localhost-only sandbox is opt-in and binds to `127.0.0.1` only. Start the app with the Maven profile:
+
+```bash
+mvn javafx:run -Pqa-sandbox
+```
+
+or set `PAYMENT_QA_SANDBOX=true` in the environment before launching. See the [Payment Webhook QA Portfolio Report](docs/payment-qa-portfolio-report.md) for the sandbox architecture and reconciliation scenarios. The production receipt path is the IMAP poller configured in `config/payment-email.properties`; the sandbox is never used for real payments.
 
 ## Time Inbox Setup
 

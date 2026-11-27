@@ -24,8 +24,14 @@ public class PaymentEventDao {
 
     /**
      * Looks up the invoice this event claims to be for, decides MATCHED /
-     * PARTIAL / UNMATCHED / REJECTED, inserts the ledger row, and - only on
-     * a full MATCHED amount - flips the invoice to Paid.
+     * PARTIAL / UNMATCHED / REJECTED, inserts the ledger row, and - only when
+     * the invoice's remaining balance is fully covered - flips it to Paid.
+     *
+     * Classification is cumulative: prior MATCHED/PARTIAL events for the same
+     * invoice reduce the balance, so a partial payment followed by the
+     * remainder correctly completes the invoice instead of staying PARTIAL
+     * forever. A payment against an already-paid invoice is REJECTED rather
+     * than being recorded as a second full payment.
      *
      * Returns inserted=false (and does nothing else) if this exact
      * message_id was already recorded, so callers (poller / sandbox) can
@@ -41,17 +47,23 @@ public class PaymentEventDao {
                 String status;
                 if (invoice.isEmpty()) {
                     status = "UNMATCHED";
-                } else if (amount <= 0) {
+                } else if (amount <= 0 || !Double.isFinite(amount)) {
                     status = "REJECTED";
-                } else if (amount > invoice.get().amount() + 0.01) {
-                    // Never let an overstated payment silently mark an invoice
-                    // paid - that's exactly the kind of malformed/adversarial
-                    // input the QA sandbox exists to exercise.
-                    status = "REJECTED";
-                } else if (amount < invoice.get().amount() - 0.01) {
-                    status = "PARTIAL";
                 } else {
-                    status = "MATCHED";
+                    double remaining = invoice.get().amount() - invoice.get().alreadyPaid();
+                    if (remaining <= 0.01) {
+                        // The invoice is already fully covered by prior events.
+                        status = "REJECTED";
+                    } else if (amount > remaining + 0.01) {
+                        // Never let an overstated payment silently mark an
+                        // invoice paid - that's exactly the kind of malformed/
+                        // adversarial input the QA sandbox exists to exercise.
+                        status = "REJECTED";
+                    } else if (amount < remaining - 0.01) {
+                        status = "PARTIAL";
+                    } else {
+                        status = "MATCHED";
+                    }
                 }
 
                 PaymentEvent event = new PaymentEvent(invoiceNumber, amount, source, status, messageId, rawReceipt);
@@ -76,15 +88,21 @@ public class PaymentEventDao {
         }
     }
 
-    private record InvoiceLookup(int id, double amount) {}
+    private record InvoiceLookup(int id, double amount, double alreadyPaid) {}
 
     private Optional<InvoiceLookup> findInvoice(Connection conn, String invoiceNumber) throws SQLException {
-        String sql = "SELECT id, amount FROM invoices WHERE invoice_number = ?";
+        String sql = "SELECT i.id, i.amount, " +
+                     "COALESCE((SELECT SUM(pe.amount) FROM payment_events pe " +
+                     "          WHERE pe.invoice_number = i.invoice_number COLLATE NOCASE " +
+                     "          AND pe.status IN ('MATCHED', 'PARTIAL')), 0) AS already_paid " +
+                     "FROM invoices i WHERE i.invoice_number = ? COLLATE NOCASE " +
+                     "ORDER BY i.id LIMIT 1";
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setString(1, invoiceNumber);
             try (ResultSet rs = stmt.executeQuery()) {
                 if (rs.next()) {
-                    return Optional.of(new InvoiceLookup(rs.getInt("id"), rs.getDouble("amount")));
+                    return Optional.of(new InvoiceLookup(
+                        rs.getInt("id"), rs.getDouble("amount"), rs.getDouble("already_paid")));
                 }
                 return Optional.empty();
             }
@@ -97,7 +115,13 @@ public class PaymentEventDao {
                      "VALUES (?, ?, ?, ?, ?, ?)";
         try (PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             stmt.setString(1, event.getInvoiceNumber());
-            stmt.setDouble(2, event.getAmount());
+            if (Double.isFinite(event.getAmount())) {
+                stmt.setDouble(2, event.getAmount());
+            } else {
+                // Keep the rejected event for audit, but SQLite cannot store
+                // NaN/Infinity as a REAL value.
+                stmt.setNull(2, java.sql.Types.REAL);
+            }
             stmt.setString(3, event.getSource());
             stmt.setString(4, event.getStatus());
             stmt.setString(5, event.getMessageId());

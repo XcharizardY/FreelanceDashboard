@@ -85,7 +85,7 @@ def load_config(config_path: Path) -> tuple[Path, float, float, list[Rule]]:
             for rule in raw.get("rules", [])
             if rule.get("title_contains") and rule.get("project_name")
         ]
-    except (OSError, ValueError, KeyError, TypeError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         print(f"Invalid tracker configuration: {exc}", file=sys.stderr)
         raise SystemExit(2)
 

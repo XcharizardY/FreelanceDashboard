@@ -25,6 +25,7 @@ import java.util.UUID;
 public class PaymentWebhookSandbox {
 
     public static final String ENABLE_FLAG = "payment.qa.sandbox";
+    public static final String ENABLE_ENV = "PAYMENT_QA_SANDBOX";
     public static final String PORT_PROPERTY = "payment.qa.port";
     public static final String SECRET_PROPERTY = "payment.qa.secret";
     private static final int DEFAULT_PORT = 7000;
@@ -34,27 +35,59 @@ public class PaymentWebhookSandbox {
     private Javalin app;
 
     /**
-     * Starts the sandbox only if -Dpayment.qa.sandbox=true was passed on
-     * the JVM command line (e.g. `mvn javafx:run -Dpayment.qa.sandbox=true`).
+     * Starts the sandbox only when explicitly enabled, either with
+     * -Dpayment.qa.sandbox=true or the PAYMENT_QA_SANDBOX=true environment
+     * variable. The environment-variable path matters because the
+     * javafx-maven-plugin forks the app JVM, so a plain
+     * `mvn javafx:run -Dpayment.qa.sandbox=true` does not reach it. The
+     * `qa-sandbox` Maven profile and the README cover the supported ways.
+     *
      * Does nothing otherwise - the sandbox is opt-in, never on by default.
      */
     public void startIfEnabled() {
-        if (!"true".equalsIgnoreCase(System.getProperty(ENABLE_FLAG))) {
+        if (app != null || !isEnabled()) {
             return;
         }
 
         int port = Integer.getInteger(PORT_PROPERTY, DEFAULT_PORT);
+        Javalin sandbox = null;
 
-        app = Javalin.create().start("127.0.0.1", port);
-        app.get("/qa/health", ctx -> ctx.json(Map.of("status", "ok", "note", "local QA sandbox only")));
-        app.post("/qa/mock-webhook", this::handleMockWebhook);
+        try {
+            // Register routes before starting: Javalin only guarantees route
+            // registration on a server that hasn't started yet.
+            sandbox = Javalin.create();
+            sandbox.get("/qa/health", ctx -> ctx.json(Map.of("status", "ok", "note", "local QA sandbox only")));
+            sandbox.post("/qa/mock-webhook", this::handleMockWebhook);
+            sandbox.start("127.0.0.1", port);
+            app = sandbox;
 
-        System.out.println("PaymentWebhookSandbox: listening on http://127.0.0.1:" + port +
-            " (localhost only - QA traffic only, never a real payment source)");
+            System.out.println("PaymentWebhookSandbox: listening on http://127.0.0.1:" + port +
+                " (localhost only - QA traffic only, never a real payment source)");
+        } catch (RuntimeException e) {
+            // The sandbox is QA-only: a port conflict or Javalin startup
+            // failure must never prevent the actual desktop app from running.
+            app = null;
+            if (sandbox != null) {
+                try {
+                    sandbox.stop();
+                } catch (RuntimeException ignored) {
+                    // The server may never have finished starting - nothing to stop.
+                }
+            }
+            System.err.println("PaymentWebhookSandbox: could not start - " + e.getMessage());
+        }
+    }
+
+    private boolean isEnabled() {
+        return "true".equalsIgnoreCase(System.getProperty(ENABLE_FLAG))
+            || "true".equalsIgnoreCase(System.getenv(ENABLE_ENV));
     }
 
     public void stop() {
-        if (app != null) app.stop();
+        if (app != null) {
+            app.stop();
+            app = null;
+        }
     }
 
     private void handleMockWebhook(Context ctx) {
@@ -101,7 +134,8 @@ public class PaymentWebhookSandbox {
             case "MATCHED" -> ctx.status(200).json(Map.of("status", "MATCHED", "invoicePaid", result.invoiceMatched()));
             case "PARTIAL" -> ctx.status(200).json(Map.of("status", "PARTIAL", "note", "amount below invoice total, invoice left unpaid"));
             case "UNMATCHED" -> ctx.status(404).json(Map.of("status", "UNMATCHED", "error", "no invoice with that number"));
-            case "REJECTED" -> ctx.status(422).json(Map.of("status", "REJECTED", "error", "amount invalid or exceeds invoice total"));
+            case "REJECTED" -> ctx.status(422).json(Map.of("status", "REJECTED",
+                "error", "amount invalid, exceeds the remaining balance, or the invoice is already paid"));
             default -> ctx.status(200).json(Map.of("status", result.event().getStatus()));
         }
     }

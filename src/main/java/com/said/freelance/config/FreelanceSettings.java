@@ -25,7 +25,7 @@ public final class FreelanceSettings {
         }
         try {
             double rate = Double.parseDouble(configured == null ? "" : configured.trim());
-            return rate > 0 ? rate : DEFAULT_HOURLY_RATE;
+            return Double.isFinite(rate) && rate > 0 ? rate : DEFAULT_HOURLY_RATE;
         } catch (NumberFormatException e) {
             return DEFAULT_HOURLY_RATE;
         }
@@ -37,7 +37,7 @@ public final class FreelanceSettings {
         try (InputStream input = Files.newInputStream(SETTINGS_PATH)) {
             properties.load(input);
             return properties.getProperty("hourly.rate");
-        } catch (IOException e) {
+        } catch (IOException | IllegalArgumentException e) {
             return null;
         }
     }
