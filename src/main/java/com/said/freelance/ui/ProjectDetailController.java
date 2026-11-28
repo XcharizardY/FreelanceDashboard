@@ -68,6 +68,11 @@ public class ProjectDetailController {
                 }
             }
         });
+
+        // Show the first project's details immediately instead of an empty form.
+        if (!projectList.isEmpty()) {
+            projectListView.getSelectionModel().selectFirst();
+        }
     }
 
     private void loadProjects() {

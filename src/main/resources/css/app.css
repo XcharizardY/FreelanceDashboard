@@ -414,10 +414,15 @@
 /* ==========================================================================
    Charts
    ========================================================================== */
+/* -fx-bar-fill must stay a solid Color: AtlantaFX derives its bar
+   background gradient from this value, and derive() cannot operate on a
+   LinearGradient - doing so throws a ClassCastException and hides the bars. */
 .chart-bar {
-    -fx-bar-fill: linear-gradient(to top, -color-accent-emphasis, derive(-color-accent-emphasis, 35%));
+    -fx-bar-fill: -color-accent-emphasis;
 }
-.default-color0.chart-bar { -fx-bar-fill: linear-gradient(to top, -color-accent-emphasis, derive(-color-accent-emphasis, 35%)); }
+.default-color0.chart-bar {
+    -fx-bar-fill: -color-accent-emphasis;
+}
 .chart-plot-background {
     -fx-background-color: transparent;
 }
@@ -540,6 +545,9 @@
 }
 
 .table-row-cell:empty {
+    /* AtlantaFX gives odd rows a background even when empty, which shows
+       as a stray gray band under the last populated row. */
+    -fx-background-color: transparent;
     -fx-border-width: 0;
 }
 

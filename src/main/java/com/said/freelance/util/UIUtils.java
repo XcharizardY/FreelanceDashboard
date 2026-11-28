@@ -6,6 +6,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.DialogPane;
+import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.geometry.Side;
 import java.util.List;
@@ -29,6 +30,20 @@ public class UIUtils {
         // doesn't match the app's branding, so drop it in favor of a plain,
         // consistent dialog body.
         pane.setGraphic(null);
+    }
+
+    /**
+     * Replaces the alert's one-line content text with a wrapped Label.
+     * The default Alert label clips long messages with an ellipsis, which
+     * hides the important part of warnings such as the paid-invoice delete
+     * explanation.
+     */
+    private static void setWrappedMessage(Alert alert, String message) {
+        Label label = new Label(message);
+        label.setWrapText(true);
+        label.setMaxWidth(460);
+        alert.getDialogPane().setContent(label);
+        alert.getDialogPane().setPrefWidth(500);
     }
 
     /**
@@ -113,7 +128,7 @@ public class UIUtils {
         Alert alert = new Alert(Alert.AlertType.ERROR);
         alert.setTitle(title);
         alert.setHeaderText(null);
-        alert.setContentText(message);
+        setWrappedMessage(alert, message);
         styleDialog(alert.getDialogPane());
 
         Button ok = (Button) alert.getDialogPane().lookupButton(ButtonType.OK);
@@ -129,7 +144,7 @@ public class UIUtils {
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
         alert.setTitle(title);
         alert.setHeaderText(null);
-        alert.setContentText(message);
+        setWrappedMessage(alert, message);
         styleDialog(alert.getDialogPane());
 
         Button ok = (Button) alert.getDialogPane().lookupButton(ButtonType.OK);
@@ -145,7 +160,7 @@ public class UIUtils {
         Alert alert = new Alert(Alert.AlertType.WARNING);
         alert.setTitle(title);
         alert.setHeaderText(null);
-        alert.setContentText(message);
+        setWrappedMessage(alert, message);
         styleDialog(alert.getDialogPane());
 
         Button ok = (Button) alert.getDialogPane().lookupButton(ButtonType.OK);
@@ -160,9 +175,10 @@ public class UIUtils {
      * matching the same convention used for row-level Delete buttons.
      */
     public static boolean showConfirmation(String title, String message) {
-        Alert alert = new Alert(Alert.AlertType.CONFIRMATION, message, ButtonType.YES, ButtonType.NO);
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION, "", ButtonType.YES, ButtonType.NO);
         alert.setTitle(title);
         alert.setHeaderText(null);
+        setWrappedMessage(alert, message);
         styleDialog(alert.getDialogPane());
 
         Button yesBtn = (Button) alert.getDialogPane().lookupButton(ButtonType.YES);
@@ -173,8 +189,11 @@ public class UIUtils {
         }
         if (noBtn != null) {
             noBtn.getStyleClass().add("btn-secondary");
-            // Destructive action: Enter should cancel, not delete.
+            // Destructive action: both Enter and Escape must cancel, not delete.
+            // Without an explicit cancel button, JavaFX can fall through to the
+            // default action when Escape is pressed.
             noBtn.setDefaultButton(true);
+            noBtn.setCancelButton(true);
         }
 
         Optional<ButtonType> result = alert.showAndWait();
