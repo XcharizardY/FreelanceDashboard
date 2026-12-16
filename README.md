@@ -33,7 +33,7 @@ A desktop app for freelancers to manage clients, projects, time tracking, and in
 mvn javafx:run
 ```
 
-This launches the app via `com.said.freelance.Launcher`. On first run, it creates a local SQLite database in your per-user data folder (`%LOCALAPPDATA%\FreelanceDashboard\freelance.db` on Windows; `~/.freelance-dashboard/freelance.db` elsewhere) and initializes the schema automatically — no manual setup required. If an older `data/freelance.db` exists in the directory you launch from, it is copied to the new location on first launch and the original is removed after the copy succeeds. If both files already exist, the per-user database wins, the legacy file is left untouched, and a warning is printed at startup so the old file is not silently ignored.
+This launches the app via `com.said.freelance.Launcher`. On first run, it creates a local SQLite database in your per-user data folder (`%LOCALAPPDATA%\FreelanceDashboard\freelance.db` on Windows; `~/.freelance-dashboard/freelance.db` elsewhere) and initializes the schema automatically — no manual setup required. If an older `data/freelance.db` exists in the directory you launch from, it is copied to the new location on first launch and the original is removed after the copy succeeds. If both files already exist, the per-user database wins, the legacy file is left untouched, and a warning dialog appears after the main window opens (the same warning is also written to stderr) so the old file is not silently ignored.
 
 If you ever hit a stale-build error (a class not found immediately after a successful compile), clear the build cache and try again:
 
@@ -77,7 +77,7 @@ Your data lives in a local SQLite file under `%LOCALAPPDATA%\FreelanceDashboard\
 
 Because the database path is fixed per user, starting the app from a different folder no longer creates a second empty database. Set the `freelance.db.path` JVM system property (for example when launching the built jar directly) to use a portable/test location instead. The legacy `data/freelance.db` location is only used for the one-time migration described above.
 
-A fresh database starts empty: no sample clients, invoices, or payments are created. To load the demonstration data set on a genuinely empty database, set `FREELANCE_DB_SEED_SAMPLE_DATA=true` before `mvn javafx:run` (the environment variable reaches the forked app JVM), or pass `-Dfreelance.db.seedSampleData=true` when launching the built jar. Seeding is recorded in `app_meta`, so deleting the samples — or all clients later — never brings them back. If an older database still contains `INV-SAMPLE-001`, it is left untouched; delete that invoice manually if you no longer want the sample in your revenue.
+A fresh database starts empty: no sample clients, projects, time entries, invoices, or payments are created. To load the demonstration data set on a genuinely empty database, set `FREELANCE_DB_SEED_SAMPLE_DATA=true` before `mvn javafx:run` (the environment variable reaches the forked app JVM), or pass `-Dfreelance.db.seedSampleData=true` when launching the built jar. Seeding is recorded in `app_meta`, so deleting the samples — or all clients later — never brings them back. If an older database still contains `INV-SAMPLE-001`, it is left untouched; delete that invoice manually if you no longer want the sample in your revenue.
 
 Run the financial regression tests with:
 
@@ -97,7 +97,7 @@ The `PAYMENT_QA_SECRET` environment variable is the simplest option because the 
 
 The IMAP poller matches sender addresses exactly, ignoring display names, and refuses to run with an empty `sender.filter`. Full receipt bodies are not stored by default; set `store.raw.receipt=true` only when debugging, and the stored copy is capped at 2 KB.
 
-Receipts are also rejected when the subject or body says a payment failed, was declined, refunded, disputed, is still pending or scheduled, or is only a reminder. Common footer/link wording such as "Refund policy" is excluded from that check. Emails that name more than one conflicting invoice number are skipped rather than guessed. Known limits: SPF/DKIM is not verified (the exact sender allowlist is the control), only `$`/`USD` amounts are recognized, and HTML-only receipts without a plain-text part are skipped.
+A receipt is recorded only when the subject or current message contains an explicit confirmation such as "amount paid", "payment received", "you received", or "paid in full". A bare total, an invoice-sent notice, or a status update is not enough. Receipts are also rejected when the subject or body says a payment failed, was declined, refunded, disputed, is still pending or scheduled, is on hold or under review, or is only a reminder. Common footer/link wording such as "Refund policy" and "Processing fee" is excluded from those checks. Emails that name more than one conflicting invoice number are skipped rather than guessed. Known limits: SPF/DKIM is not verified (the exact sender allowlist is the control), only `$`/`USD` amounts are recognized, and HTML-only receipts without a plain-text part are skipped. A real receipt whose only negative-looking wording is a footer such as "Pending balance" or "payout is scheduled" is skipped too; mark that invoice paid manually.
 
 ## Platform income (Upwork/Fiverr)
 

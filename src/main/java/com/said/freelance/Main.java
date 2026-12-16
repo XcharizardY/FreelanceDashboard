@@ -14,6 +14,7 @@ import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 
 import java.net.URL;
+import java.util.List;
 
 public class Main extends Application {
 
@@ -63,6 +64,8 @@ public class Main extends Application {
             primaryStage.setMinHeight(600);
             primaryStage.show();
 
+            showStartupWarnings(primaryStage);
+
             // Lets the custom close button minimize to the tray instead of
             // quitting - see DashboardController's btnClose handler, which
             // checks SystemTrayService.getInstance().isInstalled() before
@@ -72,6 +75,23 @@ public class Main extends Application {
         } catch (Exception e) {
             showFatalError("Startup Error", "Freelance OS could not open its main window.", e);
         }
+    }
+
+    /**
+     * Database migration warnings used to go only to stderr, which a
+     * double-click launch never shows. Display them once the main window is
+     * visible so the user can act on the old file path.
+     */
+    private void showStartupWarnings(Stage owner) {
+        List<String> warnings = DatabaseConnection.consumeStartupWarnings();
+        if (warnings.isEmpty()) return;
+
+        Alert alert = new Alert(Alert.AlertType.WARNING);
+        alert.initOwner(owner);
+        alert.setTitle("Freelance OS");
+        alert.setHeaderText("Old database file found");
+        alert.setContentText(String.join("\n\n", warnings));
+        alert.showAndWait();
     }
 
     private void showFatalError(String title, String message, Exception error) {

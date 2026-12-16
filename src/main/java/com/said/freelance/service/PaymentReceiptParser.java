@@ -61,8 +61,48 @@ public class PaymentReceiptParser {
 
     private static final String[] POSITIVE_LABELS = {
         "you will receive", "you'll receive", "payment received", "amount paid",
-        "paid in full", "total paid", "net amount", "payment of", "received",
+        "paid in full", "total paid", "net amount", "received",
         "deposit", "paid", "net"
+    };
+
+    /**
+     * A message must explicitly confirm that money arrived. A bare total, an
+     * invoice-sent notice, or a status update is not enough: those emails
+     * routinely contain an invoice number and an amount without any payment.
+     */
+    private static final String[] CONFIRMATION_TERMS = {
+        "amount paid", "payment received", "payment was received",
+        "payment has been received", "received your payment", "you received",
+        "you've received", "you will receive", "you'll receive", "paid in full",
+        "total paid", "amount received", "funds received", "payment successful",
+        "successful payment", "payment complete", "payment completed"
+    };
+
+    /**
+     * Wording that is common in receipt footers and must not be mistaken for
+     * a payment failure. It is removed before the negative scan so a line may
+     * still carry a real failure next to harmless footer text.
+     */
+    private static final String[] SAFE_WORDING = {
+        "processing fees", "processing fee",
+        "no action required", "no action is required",
+        "refund policy",
+        "cancel anytime", "cancel subscription", "cancel your subscription",
+        "cancel plan", "cancel your plan",
+        "manage subscription", "manage your subscription", "subscription settings"
+    };
+
+    /**
+     * Footer sentences that mention "email" must not count as confirmation.
+     * Removed before looking for "you received"-style phrases.
+     */
+    private static final String[] EMAIL_BOILERPLATE = {
+        "if you received this email in error",
+        "you received this email", "you've received this email",
+        "you have received this email", "you're receiving this email",
+        "you are receiving this email", "you will receive a confirmation email",
+        "you'll receive a confirmation email", "confirmation email",
+        "email notification", "received this email", "receiving this email"
     };
 
     private static final String[] NEGATIVE_LABELS = {
@@ -83,11 +123,15 @@ public class PaymentReceiptParser {
      */
     private static final String[] NON_PAYMENT_TERMS = {
         "failed", "failure", "declined", "denied", "rejected", "refund", "refunded",
-        "dispute", "disputed", "chargeback", "reversed", "reversal",
+        "dispute", "disputed", "chargeback", "charged back", "reversed", "reversal",
         "pending", "scheduled", "reminder", "unpaid", "not paid", "past due",
         "overdue", "unsuccessful", "not successful", "cancel", "cancelled", "canceled",
         "cancellation", "cancelation", "void", "voided", "expired", "incomplete",
-        "not processed", "unable to process", "could not process"
+        "not processed", "unable to process", "could not process",
+        "did not go through", "didn't go through", "bounced", "returned",
+        "insufficient funds", "not completed", "on hold", "under review",
+        "not received", "expecting", "will be processed", "processing",
+        "action required"
     };
 
 
@@ -100,6 +144,9 @@ public class PaymentReceiptParser {
         String unquotedBody = stripQuotedText(bodyText);
 
         if (hasNonPaymentIntent(subjectText, unquotedBody)) {
+            return Optional.empty();
+        }
+        if (!hasPaymentConfirmation(subjectText, unquotedBody)) {
             return Optional.empty();
         }
 
@@ -258,16 +305,33 @@ public class PaymentReceiptParser {
      * A failed/declined/refunded/pending message is not a payment even when
      * it contains an invoice number and an amount. The subject and every
      * non-footer line of the current message are checked, so a standalone
-     * "Failed." line cannot be missed. Obvious footer/link lines are ignored
-     * so a legitimate receipt is not skipped just because it links to a
-     * "Refund policy".
+     * "Failed." line cannot be missed. Review asked for a positive
+     * confirmation gate; this word list stays as the second layer for
+     * messages that contain both "payment received" and a failure status.
      */
     private static boolean hasNonPaymentIntent(String subject, String body) {
-        if (containsPhrase(subject, NON_PAYMENT_TERMS)) return true;
+        if (containsPhrase(stripSafeWording(subject), NON_PAYMENT_TERMS)) return true;
 
         for (String line : body.split("\\R", -1)) {
             if (isFooterOrLink(line)) continue;
-            if (containsPhrase(line, NON_PAYMENT_TERMS)) return true;
+            if (containsPhrase(stripSafeWording(line), NON_PAYMENT_TERMS)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * The primary gate: only an explicit confirmation that money arrived
+     * makes a receipt payable. Footer text is removed first so
+     * "you received this email because..." cannot stand in for
+     * "you received $550".
+     */
+    private static boolean hasPaymentConfirmation(String subject, String body) {
+        if (containsPhrase(stripSafeWording(subject), CONFIRMATION_TERMS)) return true;
+
+        for (String line : body.split("\\R", -1)) {
+            if (isFooterOrLink(line)) continue;
+            String cleaned = stripEmailBoilerplate(stripSafeWording(line));
+            if (containsPhrase(cleaned, CONFIRMATION_TERMS)) return true;
         }
         return false;
     }
@@ -279,27 +343,41 @@ public class PaymentReceiptParser {
             || lower.contains("privacy policy")
             || lower.contains("terms of service")
             || lower.contains("terms & conditions")
-            || lower.contains("refund policy")
-            || lower.contains("view in browser")
-            || lower.contains("cancel anytime")
-            || lower.contains("cancel subscription")
-            || lower.contains("cancel your subscription")
-            || lower.contains("cancel plan")
-            || lower.contains("cancel your plan")
-            || lower.contains("manage subscription")
-            || lower.contains("manage your subscription")
-            || lower.contains("subscription settings");
+            || lower.contains("view in browser");
+    }
+
+    /** Removes links and footer wording that contain otherwise negative words. */
+    private static String stripSafeWording(String text) {
+        String result = normalizeApostrophes(text == null ? "" : text);
+        result = result.replaceAll("(?i)https?://\\S+", " ");
+        for (String phrase : SAFE_WORDING) {
+            result = result.replaceAll("(?i)" + Pattern.quote(phrase), " ");
+        }
+        return result;
+    }
+
+    private static String stripEmailBoilerplate(String text) {
+        String result = text;
+        for (String phrase : EMAIL_BOILERPLATE) {
+            result = result.replaceAll("(?i)" + Pattern.quote(phrase), " ");
+        }
+        return result;
+    }
+
+    private static String normalizeApostrophes(String text) {
+        return text.replace('\u2019', '\'').replace('\u2018', '\'');
     }
 
     private static boolean containsPhrase(String text, String[] phrases) {
         if (text == null || text.isBlank()) return false;
-        String lower = text.toLowerCase(Locale.ROOT);
+        String lower = normalizeApostrophes(text).toLowerCase(Locale.ROOT);
         for (String phrase : phrases) {
+            String normalizedPhrase = normalizeApostrophes(phrase);
             int from = 0;
             while (true) {
-                int index = lower.indexOf(phrase, from);
+                int index = lower.indexOf(normalizedPhrase, from);
                 if (index < 0) break;
-                int end = index + phrase.length();
+                int end = index + normalizedPhrase.length();
                 boolean startsAtBoundary = index == 0
                     || !Character.isLetterOrDigit(lower.charAt(index - 1));
                 boolean endsAtBoundary = end == lower.length()

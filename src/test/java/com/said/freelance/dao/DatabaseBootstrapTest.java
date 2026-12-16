@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -80,6 +81,7 @@ class DatabaseBootstrapTest {
 
     @Test
     void anExistingNewDatabaseWinsOverALegacyFileAndSaysSo() throws IOException {
+        DatabaseConnection.resetForTests();
         Path target = tempDir.resolve("new").resolve("freelance.db");
         Files.createDirectories(target.getParent());
         Files.writeString(target, "new-bytes", StandardCharsets.UTF_8);
@@ -101,6 +103,12 @@ class DatabaseBootstrapTest {
             "The legacy database must not be deleted or changed when the new one exists");
         String warning = captured.toString(StandardCharsets.UTF_8);
         assertTrue(warning.contains("leaving " + legacy + " untouched"), warning);
+
+        List<String> queued = DatabaseConnection.consumeStartupWarnings();
+        assertEquals(1, queued.size(), queued.toString());
+        assertTrue(queued.get(0).contains("leaving " + legacy + " untouched"), queued.get(0));
+        assertTrue(DatabaseConnection.consumeStartupWarnings().isEmpty(),
+            "Startup warnings should be shown once, not again on every call");
     }
 
     @Test

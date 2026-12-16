@@ -45,13 +45,31 @@ class PaymentReceiptParserTest {
     }
 
     @Test
-    void aNeutralTotalIsAcceptedWhenNoBetterLabelExists() {
+    void aNeutralTotalAloneIsNotAPayment() {
         Optional<PaymentReceiptParser.ParsedPayment> parsed = PaymentReceiptParser.parse(
             "Invoice INV-2026-001",
             "Total: $550.00");
 
+        assertTrue(parsed.isEmpty());
+    }
+
+    @Test
+    void aNeutralTotalIsAcceptedWhenTheMessageConfirmsPayment() {
+        Optional<PaymentReceiptParser.ParsedPayment> parsed = PaymentReceiptParser.parse(
+            "Payment received for invoice INV-2026-029",
+            "Total: $550.00");
+
         assertTrue(parsed.isPresent());
         assertEquals(550.00, parsed.get().amount(), 0.001);
+    }
+
+    @Test
+    void anInvoiceSentEmailWithATotalIsNotAPayment() {
+        Optional<PaymentReceiptParser.ParsedPayment> parsed = PaymentReceiptParser.parse(
+            "Invoice INV-2026-030 sent",
+            "Invoice total: $900.00\nDue date: February 1, 2026");
+
+        assertTrue(parsed.isEmpty());
     }
 
     @Test
@@ -79,7 +97,7 @@ class PaymentReceiptParserTest {
     @Test
     void aFeeOnThePreviousLineDoesNotBecomeTheNextAmountsLabel() {
         Optional<PaymentReceiptParser.ParsedPayment> parsed = PaymentReceiptParser.parse(
-            "Invoice INV-2026-004",
+            "Payment received for invoice INV-2026-004",
             "$12.50 fee\n$550.00");
 
         assertTrue(parsed.isPresent());
@@ -89,7 +107,7 @@ class PaymentReceiptParserTest {
     @Test
     void aFeeOnTheNextLineDoesNotOverrideTheTotalOnItsOwnLine() {
         Optional<PaymentReceiptParser.ParsedPayment> parsed = PaymentReceiptParser.parse(
-            "Invoice INV-2026-003",
+            "Payment received for invoice INV-2026-003",
             "Total: $550.00\nProcessing fee: $12.50");
 
         assertTrue(parsed.isPresent());
@@ -210,6 +228,65 @@ class PaymentReceiptParserTest {
         Optional<PaymentReceiptParser.ParsedPayment> parsed = PaymentReceiptParser.parse(
             "PRE-INV-2026-023",
             "Amount paid: $550.00");
+
+        assertTrue(parsed.isEmpty());
+    }
+
+    @Test
+    void failureWordingStillSkipsWhenTheSubjectLooksLikeAConfirmation() {
+        List<String[]> messages = List.of(
+            new String[]{"Payment received",
+                "Payment of $900.00 did not go through. Invoice INV-2026-101"},
+            new String[]{"Payment received",
+                "Your payment bounced. Invoice INV-2026-102 Amount: $900.00"},
+            new String[]{"Payment received",
+                "The payment was returned. Invoice INV-2026-103 Amount: $900.00"},
+            new String[]{"Payment received",
+                "Payment failed: insufficient funds. Invoice INV-2026-104 Amount: $900.00"},
+            new String[]{"Payment received",
+                "Payment not completed. Invoice INV-2026-105 Amount: $900.00"},
+            new String[]{"Payment received",
+                "Payment on hold. Invoice INV-2026-106 Amount: $900.00"},
+            new String[]{"Payment received",
+                "Payment under review. Invoice INV-2026-107 Amount: $900.00"},
+            new String[]{"Payment received",
+                "Payment charged back. Invoice INV-2026-108 Amount: $900.00"},
+            new String[]{"Payment received",
+                "Payment not received. Invoice INV-2026-109 Amount: $900.00"},
+            new String[]{"Payment received",
+                "We are expecting your payment. Invoice INV-2026-110 Amount: $900.00"},
+            new String[]{"Payment received",
+                "Will be processed. Invoice INV-2026-111 Amount: $900.00"},
+            new String[]{"Payment received",
+                "Payment processing. Invoice INV-2026-112 Amount: $900.00"},
+            new String[]{"Payment received",
+                "Action required: confirm payment. Invoice INV-2026-113 Amount: $900.00"}
+        );
+
+        for (String[] message : messages) {
+            Optional<PaymentReceiptParser.ParsedPayment> parsed =
+                PaymentReceiptParser.parse(message[0], message[1]);
+            assertTrue(parsed.isEmpty(),
+                "Should not record: " + message[1]);
+        }
+    }
+
+    @Test
+    void aProcessingFeeLineDoesNotTripTheProcessingTerm() {
+        Optional<PaymentReceiptParser.ParsedPayment> parsed = PaymentReceiptParser.parse(
+            "Payment received for invoice INV-2026-114",
+            "Amount paid: $550.00\nProcessing fee: $12.50");
+
+        assertTrue(parsed.isPresent());
+        assertEquals(550.00, parsed.get().amount(), 0.001);
+    }
+
+    @Test
+    void footerTextAboutReceivingAnEmailIsNotPaymentConfirmation() {
+        Optional<PaymentReceiptParser.ParsedPayment> parsed = PaymentReceiptParser.parse(
+            "Invoice INV-2026-115",
+            "Invoice total: $900.00\n" +
+                "You received this email because you are a client of Example Studio.");
 
         assertTrue(parsed.isEmpty());
     }

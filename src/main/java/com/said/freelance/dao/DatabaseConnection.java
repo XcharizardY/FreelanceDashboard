@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -192,13 +193,27 @@ public class DatabaseConnection {
     }
 
     private static volatile boolean legacyShadowedWarningPrinted = false;
+    /**
+     * Startup warnings are queued so a double-click launch can show them in a
+     * dialog; stderr alone is invisible outside a console.
+     */
+    private static final List<String> startupWarnings = new CopyOnWriteArrayList<>();
+
+    /** Returns the queued startup warnings and clears them. */
+    public static List<String> consumeStartupWarnings() {
+        List<String> warnings = new ArrayList<>(startupWarnings);
+        startupWarnings.clear();
+        return warnings;
+    }
 
     private static void warnLegacyDatabaseIgnored(Path legacy, Path target) {
         if (legacyShadowedWarningPrinted) return;
         legacyShadowedWarningPrinted = true;
-        System.err.println("Warning: both " + target + " and the legacy database " + legacy +
+        String warning = "Both " + target + " and the legacy database " + legacy +
             " exist. Using " + target + " and leaving " + legacy + " untouched. " +
-            "Move or delete the legacy file manually if it contains data you need.");
+            "Move or delete the legacy file manually if it contains data you need.";
+        startupWarnings.add(warning);
+        System.err.println("Warning: " + warning);
     }
 
     static Path defaultDatabaseFile() {
@@ -496,6 +511,7 @@ public class DatabaseConnection {
     static synchronized void resetForTests() {
         initialized = false;
         legacyShadowedWarningPrinted = false;
+        startupWarnings.clear();
     }
 
     public static Connection getConnection() throws SQLException {
