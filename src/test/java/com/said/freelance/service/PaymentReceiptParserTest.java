@@ -2,6 +2,7 @@ package com.said.freelance.service;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -100,6 +101,115 @@ class PaymentReceiptParserTest {
         Optional<PaymentReceiptParser.ParsedPayment> parsed = PaymentReceiptParser.parse(
             "Invoice INV-2026-001",
             "This is a reminder that the invoice is still open.");
+
+        assertTrue(parsed.isEmpty());
+    }
+
+    @Test
+    void failedDeclinedRefundedPendingAndScheduledMessagesAreNotPayments() {
+        List<String[]> messages = List.of(
+            new String[]{"Payment failed", "Invoice INV-2026-010\nAmount: $900.00"},
+            new String[]{"Payment declined", "Invoice INV-2026-011\nAmount: $900.00"},
+            new String[]{"Refund issued", "Refund of $450 issued for invoice INV-2026-012"},
+            new String[]{"Dispute opened", "Dispute opened for $450 on invoice INV-2026-013"},
+            new String[]{"Payment pending", "Invoice INV-2026-014\nAmount: $900.00"},
+            new String[]{"Payment scheduled", "Invoice INV-2026-015\nAmount: $900.00"},
+            new String[]{"Payment reminder", "Invoice INV-2026-016 is still open. Amount: $900.00"},
+            new String[]{"Re: invoice INV-2026-017",
+                "Your payment was declined.\nInvoice INV-2026-017\nAmount: $900.00"}
+        );
+
+        for (String[] message : messages) {
+            Optional<PaymentReceiptParser.ParsedPayment> parsed =
+                PaymentReceiptParser.parse(message[0], message[1]);
+            assertTrue(parsed.isEmpty(),
+                "Should not record: " + message[0] + " / " + message[1]);
+        }
+    }
+
+    @Test
+    void aRefundPolicyFooterDoesNotSkipARealPayment() {
+        Optional<PaymentReceiptParser.ParsedPayment> parsed = PaymentReceiptParser.parse(
+            "Payment received for invoice INV-2026-018",
+            "Amount paid: $550.00\nRefund policy: https://example.com/refund-policy");
+
+        assertTrue(parsed.isPresent());
+        assertEquals(550.00, parsed.get().amount(), 0.001);
+    }
+
+    @Test
+    void aSubscriptionFooterDoesNotSkipARealPayment() {
+        Optional<PaymentReceiptParser.ParsedPayment> parsed = PaymentReceiptParser.parse(
+            "Payment received for invoice INV-2026-026",
+            "Amount paid: $550.00\nPaid with PayPal.\nCancel your subscription anytime.");
+
+        assertTrue(parsed.isPresent());
+        assertEquals(550.00, parsed.get().amount(), 0.001);
+    }
+
+    @Test
+    void anytimeInTheSameSentenceDoesNotHideAFailure() {
+        Optional<PaymentReceiptParser.ParsedPayment> parsed = PaymentReceiptParser.parse(
+            "Payment update",
+            "Your payment failed. Try again anytime.\n" +
+                "Invoice INV-2026-027\nAmount: $900.00");
+
+        assertTrue(parsed.isEmpty());
+    }
+
+    @Test
+    void aStandaloneFailureLineIsEnoughToSkipTheEmail() {
+        Optional<PaymentReceiptParser.ParsedPayment> parsed = PaymentReceiptParser.parse(
+            "Invoice update",
+            "Failed.\nInvoice INV-2026-028\nAmount: $900.00");
+
+        assertTrue(parsed.isEmpty());
+    }
+
+    @Test
+    void nonRefundableWordingDoesNotLookLikeARefund() {
+        Optional<PaymentReceiptParser.ParsedPayment> parsed = PaymentReceiptParser.parse(
+            "Payment received for invoice INV-2026-025",
+            "Amount paid: $550.00\nThis payment is non-refundable.");
+
+        assertTrue(parsed.isPresent());
+        assertEquals(550.00, parsed.get().amount(), 0.001);
+    }
+
+    @Test
+    void anEmailThatNamesTwoInvoicesIsSkipped() {
+        Optional<PaymentReceiptParser.ParsedPayment> parsed = PaymentReceiptParser.parse(
+            "Payment received",
+            "Invoice INV-2026-019\nAlso INV-2026-020\nAmount paid: $550.00");
+
+        assertTrue(parsed.isEmpty());
+    }
+
+    @Test
+    void conflictingInvoiceNumbersInSubjectAndBodyAreSkipped() {
+        Optional<PaymentReceiptParser.ParsedPayment> parsed = PaymentReceiptParser.parse(
+            "Payment received for invoice INV-2026-021",
+            "Invoice INV-2026-022\nAmount paid: $550.00");
+
+        assertTrue(parsed.isEmpty());
+    }
+
+    @Test
+    void theSameInvoiceInSubjectAndBodyIsNotAmbiguous() {
+        Optional<PaymentReceiptParser.ParsedPayment> parsed = PaymentReceiptParser.parse(
+            "Payment received for invoice INV-2026-024",
+            "Invoice INV-2026-024\nAmount paid: $550.00");
+
+        assertTrue(parsed.isPresent());
+        assertEquals("INV-2026-024", parsed.get().invoiceNumber());
+        assertEquals(550.00, parsed.get().amount(), 0.001);
+    }
+
+    @Test
+    void aPrefixedInvoiceNumberIsNotTreatedAsOurInvoice() {
+        Optional<PaymentReceiptParser.ParsedPayment> parsed = PaymentReceiptParser.parse(
+            "PRE-INV-2026-023",
+            "Amount paid: $550.00");
 
         assertTrue(parsed.isEmpty());
     }

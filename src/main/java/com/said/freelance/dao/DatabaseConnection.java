@@ -162,17 +162,43 @@ public class DatabaseConnection {
 
         Path target = defaultDatabaseFile();
         Path legacy = Path.of(LEGACY_DB_PATH).toAbsolutePath();
-        if (!Files.exists(target) && Files.exists(legacy)) {
-            try {
-                migrateLegacyDatabase(legacy, target);
-            } catch (IOException e) {
-                throw new RuntimeException(
-                    "Found an existing database at " + legacy + " but could not move it to " +
-                        target + ". Move the file manually (or pass -D" + DB_PATH_PROPERTY +
-                        "=...) before starting the app again.", e);
-            }
-        }
+        migrateLegacyIfNeeded(target, legacy);
         return target;
+    }
+
+    /**
+     * Moves the old launch-directory database only when the new per-user
+     * database does not exist yet. If both exist, the new one wins; the old
+     * file is left untouched and a warning explains how to recover it. It is
+     * never silently deleted or merged, because merging two financial
+     * databases automatically would be unsafe.
+     */
+    static void migrateLegacyIfNeeded(Path target, Path legacy) {
+        if (!Files.exists(legacy)) {
+            return;
+        }
+        if (Files.exists(target)) {
+            warnLegacyDatabaseIgnored(legacy, target);
+            return;
+        }
+        try {
+            migrateLegacyDatabase(legacy, target);
+        } catch (IOException e) {
+            throw new RuntimeException(
+                "Found an existing database at " + legacy + " but could not move it to " +
+                    target + ". Move the file manually (or pass -D" + DB_PATH_PROPERTY +
+                    "=...) before starting the app again.", e);
+        }
+    }
+
+    private static volatile boolean legacyShadowedWarningPrinted = false;
+
+    private static void warnLegacyDatabaseIgnored(Path legacy, Path target) {
+        if (legacyShadowedWarningPrinted) return;
+        legacyShadowedWarningPrinted = true;
+        System.err.println("Warning: both " + target + " and the legacy database " + legacy +
+            " exist. Using " + target + " and leaving " + legacy + " untouched. " +
+            "Move or delete the legacy file manually if it contains data you need.");
     }
 
     static Path defaultDatabaseFile() {
@@ -469,6 +495,7 @@ public class DatabaseConnection {
     /** Test-only: forget initialization so the next call can open a different database. */
     static synchronized void resetForTests() {
         initialized = false;
+        legacyShadowedWarningPrinted = false;
     }
 
     public static Connection getConnection() throws SQLException {

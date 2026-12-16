@@ -33,7 +33,7 @@ A desktop app for freelancers to manage clients, projects, time tracking, and in
 mvn javafx:run
 ```
 
-This launches the app via `com.said.freelance.Launcher`. On first run, it creates a local SQLite database in your per-user data folder (`%LOCALAPPDATA%\FreelanceDashboard\freelance.db` on Windows; `~/.freelance-dashboard/freelance.db` elsewhere) and initializes the schema automatically — no manual setup required. If an older `data/freelance.db` exists in the directory you launch from, it is copied to the new location on first launch and the original is removed after the copy succeeds.
+This launches the app via `com.said.freelance.Launcher`. On first run, it creates a local SQLite database in your per-user data folder (`%LOCALAPPDATA%\FreelanceDashboard\freelance.db` on Windows; `~/.freelance-dashboard/freelance.db` elsewhere) and initializes the schema automatically — no manual setup required. If an older `data/freelance.db` exists in the directory you launch from, it is copied to the new location on first launch and the original is removed after the copy succeeds. If both files already exist, the per-user database wins, the legacy file is left untouched, and a warning is printed at startup so the old file is not silently ignored.
 
 If you ever hit a stale-build error (a class not found immediately after a successful compile), clear the build cache and try again:
 
@@ -77,7 +77,7 @@ Your data lives in a local SQLite file under `%LOCALAPPDATA%\FreelanceDashboard\
 
 Because the database path is fixed per user, starting the app from a different folder no longer creates a second empty database. Set the `freelance.db.path` JVM system property (for example when launching the built jar directly) to use a portable/test location instead. The legacy `data/freelance.db` location is only used for the one-time migration described above.
 
-A fresh database starts empty: no sample clients, invoices, or payments are created. To load the demonstration data set on a genuinely empty database, set `FREELANCE_DB_SEED_SAMPLE_DATA=true` before `mvn javafx:run` (the environment variable reaches the forked app JVM), or pass `-Dfreelance.db.seedSampleData=true` when launching the built jar. Seeding is recorded in `app_meta`, so deleting the samples — or all clients later — never brings them back. If an older install already contains `INV-SAMPLE-001`, it is left untouched; delete that invoice manually if you no longer want the sample in your revenue.
+A fresh database starts empty: no sample clients, invoices, or payments are created. To load the demonstration data set on a genuinely empty database, set `FREELANCE_DB_SEED_SAMPLE_DATA=true` before `mvn javafx:run` (the environment variable reaches the forked app JVM), or pass `-Dfreelance.db.seedSampleData=true` when launching the built jar. Seeding is recorded in `app_meta`, so deleting the samples — or all clients later — never brings them back. If an older database still contains `INV-SAMPLE-001`, it is left untouched; delete that invoice manually if you no longer want the sample in your revenue.
 
 Run the financial regression tests with:
 
@@ -96,6 +96,8 @@ PAYMENT_QA_SECRET=choose-a-long-random-value mvn javafx:run -Pqa-sandbox
 The `PAYMENT_QA_SECRET` environment variable is the simplest option because the JavaFX Maven plugin forks the app JVM. If you launch the built jar directly, `-Dpayment.qa.secret=...` also works (with `PAYMENT_QA_SANDBOX=true` to enable the sandbox). If the sandbox is enabled without a secret, it logs a message and stays off. See the [Payment Webhook QA Portfolio Report](docs/payment-qa-portfolio-report.md) for the sandbox architecture and reconciliation scenarios. The production receipt path is the IMAP poller configured in `config/payment-email.properties`; the sandbox is never used for real payments.
 
 The IMAP poller matches sender addresses exactly, ignoring display names, and refuses to run with an empty `sender.filter`. Full receipt bodies are not stored by default; set `store.raw.receipt=true` only when debugging, and the stored copy is capped at 2 KB.
+
+Receipts are also rejected when the subject or body says a payment failed, was declined, refunded, disputed, is still pending or scheduled, or is only a reminder. Common footer/link wording such as "Refund policy" is excluded from that check. Emails that name more than one conflicting invoice number are skipped rather than guessed. Known limits: SPF/DKIM is not verified (the exact sender allowlist is the control), only `$`/`USD` amounts are recognized, and HTML-only receipts without a plain-text part are skipped.
 
 ## Platform income (Upwork/Fiverr)
 
@@ -116,6 +118,7 @@ Import rules:
 - Re-importing the same file is safe: `(platform, external_id)` is unique, so staged/imported/ignored rows are never duplicated or resurrected. A pending row is refreshed when a later export shows it completed, so pending clearance can become importable. Exports without transaction/order IDs fall back to a stable content hash; the second and later identical rows in one file get an occurrence suffix so they stay separate entries instead of collapsing into one.
 - Status matching is negation-aware: `Unpaid`, `Incomplete`, `Not delivered`, `Partially paid`, and `In progress` are not treated as completed, and cancellation/refund text in the type or description is classified as a refund even when the export has no status column. Upwork's `Ref ID` header is recognized as a transaction id.
 - This phase is CSV-only. There is no live Upwork/Fiverr API, OAuth, credential storage, or scraping. A future Upwork connector can use its GraphQL transaction history; Fiverr has no public seller earnings API.
+- Real Upwork/Fiverr export headers have not been verified against live files. If a real export reports an unreadable date or amount column, the detected header row is shown so the alias list can be extended.
 
 The CSV reader is built in (RFC 4180 quoted fields, embedded commas/newlines, UTF-8 BOM, comma or semicolon delimiter) so the offline Maven build has no extra dependencies. Common header variants are recognized automatically; if the date or amount column cannot be found, the app reports the headers it detected instead of guessing.
 

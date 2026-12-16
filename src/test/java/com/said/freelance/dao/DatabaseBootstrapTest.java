@@ -4,7 +4,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -74,6 +76,31 @@ class DatabaseBootstrapTest {
         assertEquals("wal-bytes", Files.readString(Path.of(target + "-wal"), StandardCharsets.UTF_8));
         assertFalse(Files.exists(legacy));
         assertFalse(Files.exists(legacyWal));
+    }
+
+    @Test
+    void anExistingNewDatabaseWinsOverALegacyFileAndSaysSo() throws IOException {
+        Path target = tempDir.resolve("new").resolve("freelance.db");
+        Files.createDirectories(target.getParent());
+        Files.writeString(target, "new-bytes", StandardCharsets.UTF_8);
+        Path legacy = tempDir.resolve("data").resolve("freelance.db");
+        Files.createDirectories(legacy.getParent());
+        Files.writeString(legacy, "old-bytes", StandardCharsets.UTF_8);
+
+        PrintStream originalErr = System.err;
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        try {
+            System.setErr(new PrintStream(captured, true, StandardCharsets.UTF_8));
+            DatabaseConnection.migrateLegacyIfNeeded(target, legacy);
+        } finally {
+            System.setErr(originalErr);
+        }
+
+        assertEquals("new-bytes", Files.readString(target, StandardCharsets.UTF_8));
+        assertEquals("old-bytes", Files.readString(legacy, StandardCharsets.UTF_8),
+            "The legacy database must not be deleted or changed when the new one exists");
+        String warning = captured.toString(StandardCharsets.UTF_8);
+        assertTrue(warning.contains("leaving " + legacy + " untouched"), warning);
     }
 
     @Test

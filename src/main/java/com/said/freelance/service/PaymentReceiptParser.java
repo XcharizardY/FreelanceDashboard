@@ -5,6 +5,8 @@ import com.said.freelance.util.Money;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -32,7 +34,7 @@ public class PaymentReceiptParser {
     // without one, ordinary prose like "Invoice total: $550.00" would treat
     // "total" as the invoice number.
     private static final Pattern INVOICE_NUMBER = Pattern.compile(
-        "\\b(INV-\\d{4}-\\d{3,})\\b" +
+        "(?<![A-Za-z0-9-])(INV-\\d{4}-\\d{3,})(?![A-Za-z0-9-])" +
         "|(?:invoice|inv)\\s*(?:#|:)\\s*([A-Za-z0-9][A-Za-z0-9-]{3,})" +
         "|(?:invoice|inv)\\s+(?:number|no\\.?)\\s*[:#]?\\s*([A-Za-z0-9][A-Za-z0-9-]{3,})",
         Pattern.CASE_INSENSITIVE
@@ -73,6 +75,23 @@ public class PaymentReceiptParser {
         "invoice total", "total amount", "total", "amount", "charges", "charge"
     };
 
+    /**
+     * Wording that means the message is not evidence of received money. A
+     * failed, reversed, or merely scheduled payment must never mark an
+     * invoice paid. Matching requires whole words so "non-refundable" does
+     * not look like a refund.
+     */
+    private static final String[] NON_PAYMENT_TERMS = {
+        "failed", "failure", "declined", "denied", "rejected", "refund", "refunded",
+        "dispute", "disputed", "chargeback", "reversed", "reversal",
+        "pending", "scheduled", "reminder", "unpaid", "not paid", "past due",
+        "overdue", "unsuccessful", "not successful", "cancel", "cancelled", "canceled",
+        "cancellation", "cancelation", "void", "voided", "expired", "incomplete",
+        "not processed", "unable to process", "could not process"
+    };
+
+
+
     public record ParsedPayment(String invoiceNumber, double amount) {}
 
     public static Optional<ParsedPayment> parse(String subject, String body) {
@@ -80,12 +99,34 @@ public class PaymentReceiptParser {
         String bodyText = body == null ? "" : body;
         String unquotedBody = stripQuotedText(bodyText);
 
+        if (hasNonPaymentIntent(subjectText, unquotedBody)) {
+            return Optional.empty();
+        }
+
         // Prefer the subject, then the current message. The whole body is a
         // last resort for the invoice number only: a reply may quote the
-        // invoice it is paying without restating that number.
-        Optional<String> invoiceNumber = findInvoiceNumber(subjectText)
-            .or(() -> findInvoiceNumber(unquotedBody))
-            .or(() -> findInvoiceNumber(bodyText));
+        // invoice it is paying without restating that number. If the two
+        // current sources disagree, or either one names more than one
+        // invoice, skip the email instead of guessing which invoice was paid.
+        Set<String> subjectInvoices = findInvoiceNumbers(subjectText);
+        Set<String> bodyInvoices = findInvoiceNumbers(unquotedBody);
+        if (subjectInvoices.size() > 1 || bodyInvoices.size() > 1) {
+            return Optional.empty();
+        }
+        if (!subjectInvoices.isEmpty() && !bodyInvoices.isEmpty()
+                && !subjectInvoices.equals(bodyInvoices)) {
+            return Optional.empty();
+        }
+
+        Optional<String> invoiceNumber = subjectInvoices.stream().findFirst()
+            .or(() -> bodyInvoices.stream().findFirst());
+        if (invoiceNumber.isEmpty()) {
+            Set<String> allInvoices = findInvoiceNumbers(bodyText);
+            if (allInvoices.size() > 1) {
+                return Optional.empty();
+            }
+            invoiceNumber = allInvoices.stream().findFirst();
+        }
         if (invoiceNumber.isEmpty()) {
             return Optional.empty();
         }
@@ -100,19 +141,21 @@ public class PaymentReceiptParser {
         return Optional.of(new ParsedPayment(invoiceNumber.get(), amount.getAsDouble()));
     }
 
-    private static Optional<String> findInvoiceNumber(String text) {
-        if (text == null || text.isBlank()) return Optional.empty();
+    private static Set<String> findInvoiceNumbers(String text) {
+        Set<String> found = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        if (text == null || text.isBlank()) return found;
 
         Matcher matcher = INVOICE_NUMBER.matcher(text);
-        if (!matcher.find()) return Optional.empty();
-
-        for (int group = 1; group <= 3; group++) {
-            String value = matcher.group(group);
-            if (value != null && !value.isBlank()) {
-                return Optional.of(value.trim());
+        while (matcher.find()) {
+            for (int group = 1; group <= 3; group++) {
+                String value = matcher.group(group);
+                if (value != null && !value.isBlank()) {
+                    found.add(value.trim());
+                    break;
+                }
             }
         }
-        return Optional.empty();
+        return found;
     }
 
     private static OptionalDouble findAmount(String text) {
@@ -206,6 +249,63 @@ public class PaymentReceiptParser {
                         || !Character.isLetterOrDigit(normalized.charAt(index))) {
                     return true;
                 }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * A failed/declined/refunded/pending message is not a payment even when
+     * it contains an invoice number and an amount. The subject and every
+     * non-footer line of the current message are checked, so a standalone
+     * "Failed." line cannot be missed. Obvious footer/link lines are ignored
+     * so a legitimate receipt is not skipped just because it links to a
+     * "Refund policy".
+     */
+    private static boolean hasNonPaymentIntent(String subject, String body) {
+        if (containsPhrase(subject, NON_PAYMENT_TERMS)) return true;
+
+        for (String line : body.split("\\R", -1)) {
+            if (isFooterOrLink(line)) continue;
+            if (containsPhrase(line, NON_PAYMENT_TERMS)) return true;
+        }
+        return false;
+    }
+
+    private static boolean isFooterOrLink(String line) {
+        String lower = line.toLowerCase(Locale.ROOT);
+        return lower.contains("http://") || lower.contains("https://")
+            || lower.contains("unsubscribe")
+            || lower.contains("privacy policy")
+            || lower.contains("terms of service")
+            || lower.contains("terms & conditions")
+            || lower.contains("refund policy")
+            || lower.contains("view in browser")
+            || lower.contains("cancel anytime")
+            || lower.contains("cancel subscription")
+            || lower.contains("cancel your subscription")
+            || lower.contains("cancel plan")
+            || lower.contains("cancel your plan")
+            || lower.contains("manage subscription")
+            || lower.contains("manage your subscription")
+            || lower.contains("subscription settings");
+    }
+
+    private static boolean containsPhrase(String text, String[] phrases) {
+        if (text == null || text.isBlank()) return false;
+        String lower = text.toLowerCase(Locale.ROOT);
+        for (String phrase : phrases) {
+            int from = 0;
+            while (true) {
+                int index = lower.indexOf(phrase, from);
+                if (index < 0) break;
+                int end = index + phrase.length();
+                boolean startsAtBoundary = index == 0
+                    || !Character.isLetterOrDigit(lower.charAt(index - 1));
+                boolean endsAtBoundary = end == lower.length()
+                    || !Character.isLetterOrDigit(lower.charAt(end));
+                if (startsAtBoundary && endsAtBoundary) return true;
+                from = index + 1;
             }
         }
         return false;
