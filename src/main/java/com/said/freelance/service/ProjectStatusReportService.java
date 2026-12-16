@@ -28,7 +28,8 @@ public class ProjectStatusReportService {
             project.getId()
         );
         double unbilledHours = scalarDouble(
-            "SELECT COALESCE(SUM(duration_hours), 0) FROM time_entries WHERE project_id = ? AND invoice_id IS NULL",
+            "SELECT COALESCE(SUM(duration_hours), 0) FROM time_entries " +
+            "WHERE project_id = ? AND invoice_id IS NULL AND billed_at IS NULL",
             project.getId()
         );
         InvoiceSummary paidInvoices = paidInvoicesForProject(project.getId());
@@ -134,7 +135,7 @@ public class ProjectStatusReportService {
     }
 
     private static String formatHours(double hours) { return String.format("%.1f", hours); }
-    private static String formatCurrency(double amount) { return String.format("$%,.2f", amount); }
+    private static String formatCurrency(double amount) { return com.said.freelance.util.Money.format(amount); }
     private static String clean(String value) { return value == null ? "Unspecified" : value.replace('\r', ' ').replace('\n', ' ').trim(); }
 
     private record InvoiceSummary(int count, double total) {}

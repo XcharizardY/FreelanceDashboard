@@ -344,11 +344,25 @@ public class ProjectDetailController {
     private void handleDelete(ActionEvent event) {
         if (currentProject == null) return;
 
+        int billedEntries = getBilledEntryCountForProject(currentProject.getId());
+        if (billedEntries < 0) {
+            showError("Could not check project billing", "Try again before deleting this project.");
+            return;
+        }
+        if (billedEntries > 0) {
+            UIUtils.showWarning("Project has billed time",
+                "Project \"" + currentProject.getName() + "\" has " + billedEntries +
+                " time entr" + (billedEntries == 1 ? "y" : "ies") + " that were already billed.\n\n" +
+                "Deleting it would erase time history attached to invoices. Mark the project " +
+                "Completed or Cancelled instead, or delete the draft invoices that reference it first.");
+            return;
+        }
+
         double trackedHours = getTrackedHoursForProject(currentProject.getId());
         String message = "Delete project \"" + currentProject.getName() + "\"?";
         if (trackedHours > 0) {
             // time_entries has ON DELETE CASCADE, so this is real data loss.
-            message += String.format(" Its %.1f tracked hours will also be deleted.", trackedHours);
+            message += String.format(" Its %.1f unbilled tracked hours will also be deleted.", trackedHours);
         }
 
         boolean confirmed = UIUtils.showConfirmation("Confirm Delete", message);
@@ -365,7 +379,22 @@ public class ProjectDetailController {
             loadProjects();
 
         } catch (SQLException e) {
-            showError("Could not delete project", e.getMessage());
+            showError("Could not delete project", "The project could not be deleted. Please try again.");
+        }
+    }
+
+    /** Returns -1 when the check itself fails, so callers can refuse the delete. */
+    private int getBilledEntryCountForProject(int projectId) {
+        String query = "SELECT COUNT(*) FROM time_entries WHERE project_id = ? " +
+                       "AND (invoice_id IS NOT NULL OR billed_at IS NOT NULL)";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(query)) {
+            pstmt.setInt(1, projectId);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        } catch (SQLException e) {
+            return -1;
         }
     }
 

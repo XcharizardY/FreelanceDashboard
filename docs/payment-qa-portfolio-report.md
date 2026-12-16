@@ -14,11 +14,11 @@ The QA objective is to prove that signed payment signals are authenticated, clas
 
 ### Endpoint security
 
-Every request must include an `X-Signature` header containing the lowercase hexadecimal HMAC-SHA256 of the exact UTF-8 request body. The sandbox calculates the same digest using `payment.qa.secret`, which defaults to the QA-only value `local-qa-secret-change-me`, and rejects a missing or incorrect signature before parsing or writing the payload.
+Every request must include an `X-Signature` header containing the lowercase hexadecimal HMAC-SHA256 of the exact UTF-8 request body. The sandbox calculates the same digest using `payment.qa.secret` (or the `PAYMENT_QA_SECRET` environment variable), rejects a missing or incorrect signature before parsing or writing the payload, and compares signatures in constant time. There is no default secret: if neither value is set, the sandbox logs why and does not start.
 
 ### Immutable reconciliation ledger
 
-Each accepted webhook attempt is recorded in SQLite's `payment_events` ledger with its invoice number, amount, source, state, message identifier, original body, and processing time. Application code only inserts events; it does not update prior ledger entries.
+Each accepted webhook attempt is recorded in SQLite's `payment_events` ledger with its invoice number, amount, source, state, message identifier, a bounded copy of the body (at most 2 KB), and processing time. Application code only inserts events; it does not update prior ledger entries.
 
 The `message_id` column has a `UNIQUE` constraint. `PaymentEventDao` treats a uniqueness violation as an already-processed event, commits no new row, and never repeats the invoice update. This is the idempotency guarantee used by the IMAP receipt path.
 
@@ -48,7 +48,7 @@ The verified pass used `INV-SAMPLE-001` for 550.00 and HMAC-signed JSON sent to 
 | 5 | Orphan | `INV-ORPHAN-999`, 100.00, valid HMAC | HTTP 404; `UNMATCHED` | HTTP 404, `{"status":"UNMATCHED",...}` | Verified—an `UNMATCHED` ledger row was inserted. |
 | 6 | Idempotency | Reuse the same valid `messageId` on two otherwise identical requests | First request accepted; second HTTP 200, `DUPLICATE`; one ledger row; one invoice mutation | First: HTTP 200, `MATCHED`; replay: HTTP 200, `DUPLICATE` | Verified—one `message_id` ledger row was present and the invoice was marked `Paid` once. |
 
-> The happy-path request was sent first, so the invoice was already `Paid` during scenarios 3 and 4. With cumulative reconciliation those later signals are now classified `REJECTED` rather than `PARTIAL`/overpayment, because no balance remains. A fully isolated suite should use a fresh open invoice for each scenario when asserting the final invoice state. Partial-then-remainder completion and post-payment rejection are covered by the local smoke checks in the project's development verification.
+> The happy-path request was sent first, so the invoice was already `Paid` during scenarios 3 and 4. With cumulative reconciliation those later signals are now classified `REJECTED` rather than `PARTIAL`/overpayment, because no balance remains. The automated suite (`PaymentEventDaoTest`) now runs each scenario against an isolated temporary database, covering partial-then-remainder completion, duplicate message ids, overpayment rejection, and invoice-number reuse.
 
 ## 4. Idempotency Verification
 
@@ -58,6 +58,7 @@ The duplicate check used a fresh 550.00 invoice and `messageId` `qa-duplicate-po
 
 ## 5. Reproducibility Notes
 
+- Set an explicit QA secret before enabling the sandbox, for example `PAYMENT_QA_SECRET=... mvn javafx:run -Pqa-sandbox`, and sign requests with the same value.
 - The harness URL must be the plain string `http://127.0.0.1:7000/qa/mock-webhook`; Markdown-link syntax is not valid Python URL input.
 - Use an invoice with a 550.00 total that is open before the exact-payment scenario.
 - Run against a disposable local QA database or clean up QA ledger entries afterward; the test intentionally persists the accepted scenarios as audit evidence.

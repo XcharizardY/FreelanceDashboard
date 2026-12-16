@@ -24,9 +24,9 @@ public final class FreelanceSettings {
             configured = readFileValue();
         }
         try {
-            double rate = Double.parseDouble(configured == null ? "" : configured.trim());
+            double rate = com.said.freelance.util.Money.parse(configured).orElse(DEFAULT_HOURLY_RATE);
             return Double.isFinite(rate) && rate > 0 ? rate : DEFAULT_HOURLY_RATE;
-        } catch (NumberFormatException e) {
+        } catch (RuntimeException e) {
             return DEFAULT_HOURLY_RATE;
         }
     }

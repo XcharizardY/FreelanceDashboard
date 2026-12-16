@@ -5,6 +5,7 @@ import com.said.freelance.dao.TimeSuggestionDao;
 import com.said.freelance.model.Project;
 import com.said.freelance.model.TimeEntry;
 import com.said.freelance.model.TimeSuggestion;
+import com.said.freelance.service.RunningTimer;
 import com.said.freelance.util.UIUtils;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
@@ -21,9 +22,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
 
 public class TimeTrackerController {
 
@@ -58,11 +57,13 @@ public class TimeTrackerController {
     private final TimeSuggestionDao timeSuggestionDao = new TimeSuggestionDao();
     
     private boolean isTracking = false;
-    private LocalDateTime startTime;
+    private final RunningTimer runningTimer = RunningTimer.getInstance();
     private Timeline uiTimer;
 
     @FXML
     public void initialize() {
+        RunningTimer.installShutdownHook();
+
         // 1. Setup Table Columns (Requires standard JavaFX PropertyValueFactory matching your TimeEntry model fields)
         entryProjectCol.setCellValueFactory(new PropertyValueFactory<>("projectName"));
         entryTaskCol.setCellValueFactory(new PropertyValueFactory<>("taskDescription"));
@@ -276,7 +277,7 @@ public class TimeTrackerController {
 
             // Start Timer
             isTracking = true;
-            startTime = LocalDateTime.now();
+            runningTimer.start(selected, taskDescField.getText());
             
             // Update UI
             startStopBtn.setText("Stop Timer (00:00:00)");
@@ -298,18 +299,15 @@ public class TimeTrackerController {
     private void stopTimerAndSave() {
         if (!isTracking) return;
 
+        RunningTimer.Session session = runningTimer.stop();
         isTracking = false;
         if (uiTimer != null) {
             uiTimer.stop();
             uiTimer = null;
         }
 
-        if (startTime != null) {
-            // Minimum 0.01 hours to prevent zero-logging.
-            long seconds = ChronoUnit.SECONDS.between(startTime, LocalDateTime.now());
-            double hoursWorked = Math.max(seconds / 3600.0, 0.01);
-            saveTimeEntry(hoursWorked);
-            startTime = null;
+        if (session != null) {
+            saveTimeEntry(session);
         }
 
         startStopBtn.setText("Start Timer");
@@ -323,51 +321,34 @@ public class TimeTrackerController {
     }
 
     private void updateTimerUI() {
-        if (startTime != null) {
-            long seconds = ChronoUnit.SECONDS.between(startTime, LocalDateTime.now());
-            long h = seconds / 3600;
-            long m = (seconds % 3600) / 60;
-            long s = seconds % 60;
-            startStopBtn.setText(String.format("Stop Timer (%02d:%02d:%02d)", h, m, s));
-        }
+        long seconds = runningTimer.elapsedSeconds();
+        long h = seconds / 3600;
+        long m = (seconds % 3600) / 60;
+        long s = seconds % 60;
+        startStopBtn.setText(String.format("Stop Timer (%02d:%02d:%02d)", h, m, s));
     }
 
-    private void saveTimeEntry(double hoursWorked) {
-        Project selectedProject = UIUtils.getDropdownValue(projectComboBox);
-        if (selectedProject == null) {
-            showError("Could not save time entry",
-                "The timer's project is no longer available. Re-select a project and start the timer again.");
-            return;
-        }
-        String task = taskDescField.getText();
-        // NOTE: deliberately local time, not UTC, despite the schema's
-        // CURRENT_TIMESTAMP default being UTC-evaluated. Tried switching
-        // this to UTC for consistency, but TimeEntry.getDateFormatted()
-        // just takes the raw stored string's first 10 characters with no
-        // timezone conversion back to local for display - so UTC storage
-        // would make late-night entries show under the wrong calendar date
-        // in the Recent Entries table. That's a real, visible regression
-        // for a benefit that's purely theoretical: nothing in this app
-        // ever relies on the schema default, since every insert already
-        // supplies its own timestamp explicitly.
-        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+    private void saveTimeEntry(RunningTimer.Session session) {
+        String task = session.task();
+        String timestamp = session.endedAt().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
 
         String query = "INSERT INTO time_entries (project_id, task_description, duration_hours, created_at) VALUES (?, ?, ?, ?)";
-        
+
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(query)) {
-            
-            pstmt.setInt(1, selectedProject.getId());
-            pstmt.setString(2, (task == null || task.isBlank()) ? "General Work" : task);
-            pstmt.setDouble(3, hoursWorked);
+
+            pstmt.setInt(1, session.projectId());
+            pstmt.setString(2, task);
+            pstmt.setDouble(3, session.hours());
             pstmt.setString(4, timestamp);
             pstmt.executeUpdate();
-            
+
             // Refresh table
             loadRecentEntries();
-            
+
         } catch (SQLException e) {
-            showError("Could not save time entry", e.getMessage());
+            showError("Could not save time entry",
+                "The timer's project may have been deleted. Start a new timer and select a project.");
         }
     }
 

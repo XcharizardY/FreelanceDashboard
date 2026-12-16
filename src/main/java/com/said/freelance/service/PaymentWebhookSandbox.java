@@ -7,7 +7,9 @@ import io.javalin.http.Context;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.HexFormat;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -28,8 +30,8 @@ public class PaymentWebhookSandbox {
     public static final String ENABLE_ENV = "PAYMENT_QA_SANDBOX";
     public static final String PORT_PROPERTY = "payment.qa.port";
     public static final String SECRET_PROPERTY = "payment.qa.secret";
+    public static final String SECRET_ENV = "PAYMENT_QA_SECRET";
     private static final int DEFAULT_PORT = 7000;
-    private static final String DEFAULT_SECRET = "local-qa-secret-change-me";
 
     private final PaymentEventDao paymentEventDao = new PaymentEventDao();
     private Javalin app;
@@ -46,6 +48,13 @@ public class PaymentWebhookSandbox {
      */
     public void startIfEnabled() {
         if (app != null || !isEnabled()) {
+            return;
+        }
+
+        if (configuredSecret() == null) {
+            System.err.println("PaymentWebhookSandbox: not starting because no QA secret is set. " +
+                "Provide -D" + SECRET_PROPERTY + "=... or the " + SECRET_ENV +
+                " environment variable. A default secret is never used.");
             return;
         }
 
@@ -148,15 +157,35 @@ public class PaymentWebhookSandbox {
      * plain JVM property (-Dpayment.qa.secret=...) since this never leaves
      * localhost; don't reuse this pattern for anything internet-facing.
      */
+    static String configuredSecret() {
+        String property = System.getProperty(SECRET_PROPERTY);
+        if (property != null && !property.isBlank()) return property;
+        String environment = System.getenv(SECRET_ENV);
+        if (environment != null && !environment.isBlank()) return environment;
+        return null;
+    }
+
     private boolean validSignature(String body, String signature) {
-        if (signature == null || signature.isBlank()) return false;
-        String secret = System.getProperty(SECRET_PROPERTY, DEFAULT_SECRET);
+        String secret = configuredSecret();
+        return secret != null && matchesSignature(body, signature, secret);
+    }
+
+    /**
+     * Compares hex signatures in constant time. The signature is still a
+     * local-only QA control, but timing-safe comparison costs nothing.
+     */
+    static boolean matchesSignature(String body, String signature, String secret) {
+        if (signature == null || signature.isBlank() || secret == null || secret.isBlank()) {
+            return false;
+        }
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
             byte[] computed = mac.doFinal((body == null ? "" : body).getBytes(StandardCharsets.UTF_8));
-            String expected = HexFormat.of().formatHex(computed);
-            return expected.equalsIgnoreCase(signature.trim());
+            byte[] expected = HexFormat.of().formatHex(computed).getBytes(StandardCharsets.US_ASCII);
+            byte[] provided = signature.trim().toLowerCase(Locale.ROOT)
+                .getBytes(StandardCharsets.US_ASCII);
+            return MessageDigest.isEqual(expected, provided);
         } catch (Exception e) {
             return false;
         }

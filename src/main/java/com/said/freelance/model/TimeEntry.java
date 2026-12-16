@@ -21,8 +21,14 @@ public class TimeEntry {
     // --- Custom UI Getters used by PropertyValueFactory ---
     
     public String getDurationFormatted() {
-        long h = (long) durationHours;
-        long m = (long) ((durationHours - h) * 60);
+        // Round to the nearest minute but never display a non-zero session as
+        // 00:00, which is what a plain truncation did for short timers.
+        long totalMinutes = Math.round(durationHours * 60);
+        if (durationHours > 0 && totalMinutes == 0) {
+            totalMinutes = 1;
+        }
+        long h = totalMinutes / 60;
+        long m = totalMinutes % 60;
         return String.format("%02d:%02d", h, m);
     }
 

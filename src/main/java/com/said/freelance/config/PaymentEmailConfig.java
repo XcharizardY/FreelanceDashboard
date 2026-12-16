@@ -27,16 +27,19 @@ public class PaymentEmailConfig {
     private final String appPassword;
     private final List<String> senderFilters;
     private final String subjectContains;
+    private final boolean storeRawReceipt;
     private final boolean configured;
 
     private PaymentEmailConfig(String host, int port, String username, String appPassword,
-                                List<String> senderFilters, String subjectContains, boolean configured) {
+                                List<String> senderFilters, String subjectContains,
+                                boolean storeRawReceipt, boolean configured) {
         this.host = host;
         this.port = port;
         this.username = username;
         this.appPassword = appPassword;
         this.senderFilters = senderFilters;
         this.subjectContains = subjectContains;
+        this.storeRawReceipt = storeRawReceipt;
         this.configured = configured;
     }
 
@@ -47,25 +50,35 @@ public class PaymentEmailConfig {
         } catch (IOException | IllegalArgumentException e) {
             // No config file yet (or an unreadable one) - polling is simply
             // off until the user creates a valid file.
-            return new PaymentEmailConfig(null, 993, null, null, List.of(), null, false);
+            return new PaymentEmailConfig(null, 993, null, null, List.of(), null, false, false);
         }
 
+        return fromProperties(props);
+    }
+
+    static PaymentEmailConfig fromProperties(Properties props) {
         String host = props.getProperty("imap.host", "imap.gmail.com");
         int port = parsePort(props.getProperty("imap.port"), 993);
         String username = props.getProperty("imap.username");
         String appPassword = props.getProperty("imap.app_password");
         String senderFilterRaw = props.getProperty("sender.filter", "");
         String subjectContains = props.getProperty("subject.contains", "Payment Received");
+        boolean storeRawReceipt = Boolean.parseBoolean(
+            props.getProperty("store.raw.receipt", "false"));
 
         List<String> senderFilters = senderFilterRaw.isBlank()
             ? List.of()
             : Arrays.stream(senderFilterRaw.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
 
+        // An empty sender filter means "accept any sender", which defeats the
+        // whole point of this check. Treat it as not configured instead.
         boolean configured = host != null && !host.isBlank()
             && username != null && !username.isBlank()
-            && appPassword != null && !appPassword.isBlank();
+            && appPassword != null && !appPassword.isBlank()
+            && !senderFilters.isEmpty();
 
-        return new PaymentEmailConfig(host, port, username, appPassword, senderFilters, subjectContains, configured);
+        return new PaymentEmailConfig(host, port, username, appPassword, senderFilters,
+            subjectContains, storeRawReceipt, configured);
     }
 
     private static int parsePort(String raw, int fallback) {
@@ -85,4 +98,5 @@ public class PaymentEmailConfig {
     public String getAppPassword() { return appPassword; }
     public List<String> getSenderFilters() { return senderFilters; }
     public String getSubjectContains() { return subjectContains; }
+    public boolean isStoreRawReceipt() { return storeRawReceipt; }
 }

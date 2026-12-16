@@ -80,6 +80,16 @@
                         </Group>
                     </graphic>
                 </ToggleButton>
+                <ToggleButton fx:id="btnPlatforms" maxWidth="Infinity" styleClass="sidebar-btn" text="Platforms" toggleGroup="$navigationGroup" contentDisplay="LEFT" graphicTextGap="12.0">
+                    <graphic>
+                        <Group>
+                            <Line startX="8" startY="2" endX="8" endY="10" styleClass="nav-icon-stroke"/>
+                            <Line startX="4.5" startY="6.5" endX="8" endY="10" styleClass="nav-icon-stroke"/>
+                            <Line startX="11.5" startY="6.5" endX="8" endY="10" styleClass="nav-icon-stroke"/>
+                            <Line startX="2" startY="13" endX="14" endY="13" styleClass="nav-icon-stroke"/>
+                        </Group>
+                    </graphic>
+                </ToggleButton>
             </VBox>
         </VBox>
 

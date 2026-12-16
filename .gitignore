@@ -12,6 +12,10 @@ config/payment-email.properties
 config/time-tracker-rules.json
 config/freelance.properties
 
+# Python bytecode from tools/
+__pycache__/
+*.pyc
+
 # IDE
 .idea/
 *.iml

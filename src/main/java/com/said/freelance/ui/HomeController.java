@@ -1,8 +1,10 @@
 package com.said.freelance.ui;
 
 import com.said.freelance.dao.DatabaseConnection;
+import com.said.freelance.dao.RevenueDao;
 import com.said.freelance.config.FreelanceSettings;
 import com.said.freelance.model.TimeEntry;
+import com.said.freelance.util.Money;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
@@ -20,6 +22,7 @@ import java.sql.SQLException;
 public class HomeController {
 
     @FXML private Label revenueLabel;
+    @FXML private Label platformRevenueLabel;
     @FXML private Label activeProjectsLabel;
     @FXML private Label hoursTrackedLabel;
     @FXML private Label pipelineValueLabel;
@@ -33,6 +36,7 @@ public class HomeController {
     @FXML private TableColumn<TimeEntry, String> dateCol;
 
     private ObservableList<TimeEntry> recentEntries = FXCollections.observableArrayList();
+    private final RevenueDao revenueDao = new RevenueDao();
 
     @FXML
     public void initialize() {
@@ -52,18 +56,15 @@ public class HomeController {
 
     private void loadMetrics() {
         double totalRevenue = 0.0;
+        double platformRevenue = 0.0;
         int activeProjects = 0;
         double totalHours = 0.0;
         double unrealizedPipeline = 0.0;
         double hourlyRate = FreelanceSettings.standardHourlyRate();
 
         try (Connection conn = DatabaseConnection.getConnection()) {
-            try (var stmt = conn.createStatement();
-                 ResultSet rs = stmt.executeQuery(
-                     "SELECT SUM(amount) FROM invoices WHERE status = 'Paid' " +
-                     "AND strftime('%Y-%m', issue_date) = strftime('%Y-%m', 'now')")) {
-                if (rs.next()) totalRevenue = rs.getDouble(1);
-            }
+            totalRevenue = revenueDao.currentMonthTotal();
+            platformRevenue = revenueDao.currentMonthPlatformTotal();
             try (var stmt = conn.createStatement();
                  ResultSet rs = stmt.executeQuery("SELECT COUNT(id) FROM projects WHERE status = 'Active'")) {
                 if (rs.next()) activeProjects = rs.getInt(1);
@@ -77,11 +78,19 @@ public class HomeController {
             System.err.println("SQL Exception in loadMetrics(): " + e.getMessage());
         }
 
-        if (revenueLabel != null) revenueLabel.setText(String.format("$%,.2f", totalRevenue));
+        if (revenueLabel != null) revenueLabel.setText(Money.format(totalRevenue));
+        if (platformRevenueLabel != null) {
+            boolean showPlatform = platformRevenue > 0.005;
+            platformRevenueLabel.setText(showPlatform
+                ? "includes " + Money.format(platformRevenue) + " from platforms"
+                : "");
+            platformRevenueLabel.setVisible(showPlatform);
+            platformRevenueLabel.setManaged(showPlatform);
+        }
         if (activeProjectsLabel != null) activeProjectsLabel.setText(String.valueOf(activeProjects));
         if (hoursTrackedLabel != null) hoursTrackedLabel.setText(String.format("%.1f", totalHours));
-        if (pipelineValueLabel != null) pipelineValueLabel.setText(String.format("$%,.2f", unrealizedPipeline));
-        if (pipelineRateLabel != null) pipelineRateLabel.setText(String.format("At $%,.2f/hr", hourlyRate));
+        if (pipelineValueLabel != null) pipelineValueLabel.setText(Money.format(unrealizedPipeline));
+        if (pipelineRateLabel != null) pipelineRateLabel.setText("At " + Money.format(hourlyRate) + "/hr");
     }
 
     /**
@@ -115,22 +124,9 @@ public class HomeController {
         XYChart.Series<String, Number> series = new XYChart.Series<>();
         series.setName("Revenue");
 
-        // Take the six most recent months first, then flip the result back to
-        // ascending order so the chart reads left-to-right. A plain
-        // "ORDER BY month ASC LIMIT 6" would show the oldest six months.
-        String query = "SELECT month, total FROM (" +
-                       "  SELECT strftime('%Y-%m', issue_date) AS month, COALESCE(SUM(amount), 0) AS total " +
-                       "  FROM invoices WHERE status = 'Paid' AND issue_date IS NOT NULL " +
-                       "  GROUP BY month ORDER BY month DESC LIMIT 6" +
-                       ") ORDER BY month ASC";
-
-        try (Connection conn = DatabaseConnection.getConnection();
-             var statement = conn.createStatement();
-             ResultSet rs = statement.executeQuery(query)) {
-            while (rs.next()) {
-                String month = rs.getString("month");
-                double total = rs.getDouble("total");
-                if (month != null) series.getData().add(new XYChart.Data<>(month, total));
+        try {
+            for (RevenueDao.MonthTotal month : revenueDao.lastSixMonths()) {
+                series.getData().add(new XYChart.Data<>(month.month(), month.total()));
             }
         } catch (SQLException e) {
             System.err.println("SQL Exception in loadChartData(): " + e.getMessage());

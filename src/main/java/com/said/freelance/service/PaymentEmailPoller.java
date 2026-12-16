@@ -4,6 +4,7 @@ import com.said.freelance.config.PaymentEmailConfig;
 import com.said.freelance.dao.PaymentEventDao;
 import com.said.freelance.model.PaymentEvent;
 import jakarta.mail.*;
+import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.search.*;
 import javafx.concurrent.ScheduledService;
 import javafx.concurrent.Task;
@@ -73,7 +74,7 @@ public class PaymentEmailPoller extends ScheduledService<List<PaymentEvent>> {
                 Message[] messages = inbox.search(term);
 
                 for (Message message : messages) {
-                    processMessage(message, newlyRecorded);
+                    processMessage(message, newlyRecorded, config);
                 }
             } finally {
                 inbox.close(false);
@@ -97,19 +98,20 @@ public class PaymentEmailPoller extends ScheduledService<List<PaymentEvent>> {
         if (config.getSubjectContains() != null && !config.getSubjectContains().isBlank()) {
             term = new AndTerm(term, new SubjectTerm(config.getSubjectContains()));
         }
-        if (!config.getSenderFilters().isEmpty()) {
-            SearchTerm fromTerm = null;
-            for (String sender : config.getSenderFilters()) {
-                SearchTerm f = new FromStringTerm(sender);
-                fromTerm = (fromTerm == null) ? f : new OrTerm(fromTerm, f);
-            }
-            term = new AndTerm(term, fromTerm);
-        }
+        // Sender filtering is deliberately NOT done with FromStringTerm here.
+        // IMAP's string search can match the display name, so a forged
+        // "receipts@stripe.com" display name would pass. The exact address
+        // comparison in processMessage is the authoritative check.
         return term;
     }
 
-    private void processMessage(Message message, List<PaymentEvent> newlyRecorded) {
+    private void processMessage(Message message, List<PaymentEvent> newlyRecorded,
+                                PaymentEmailConfig config) {
         try {
+            if (!isTrustedSender(message, config)) {
+                return;
+            }
+
             String subject = message.getSubject();
             String body = extractText(message);
             String messageId = firstHeader(message, "Message-ID");
@@ -125,8 +127,11 @@ public class PaymentEmailPoller extends ScheduledService<List<PaymentEvent>> {
             }
 
             PaymentReceiptParser.ParsedPayment payment = parsed.get();
+            // Full receipt bodies are personal mail. Keep them out of the
+            // database unless the user explicitly opts in for debugging.
+            String rawReceipt = config.isStoreRawReceipt() ? body : null;
             PaymentEventDao.RecordResult result = paymentEventDao.recordEvent(
-                payment.invoiceNumber(), payment.amount(), "IMAP", messageId, body);
+                payment.invoiceNumber(), payment.amount(), "IMAP", messageId, rawReceipt);
 
             if (result.inserted()) {
                 newlyRecorded.add(result.event());
@@ -136,6 +141,37 @@ public class PaymentEmailPoller extends ScheduledService<List<PaymentEvent>> {
             // stop ScheduledService from running the next cycle.
             System.err.println("PaymentEmailPoller: could not read message - " + e.getMessage());
         }
+    }
+
+    private boolean isTrustedSender(Message message, PaymentEmailConfig config) {
+        try {
+            return isTrustedSender(message.getFrom(), config.getSenderFilters());
+        } catch (MessagingException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Exact address comparison. The display name is ignored entirely, so a
+     * message from attacker@evil.example with the personal name
+     * "receipts@stripe.com" cannot pass the allowlist.
+     */
+    static boolean isTrustedSender(Address[] from, List<String> allowedAddresses) {
+        if (from == null || allowedAddresses == null || allowedAddresses.isEmpty()) {
+            return false;
+        }
+        for (Address address : from) {
+            if (address instanceof InternetAddress internetAddress) {
+                String email = internetAddress.getAddress();
+                if (email == null) continue;
+                for (String allowed : allowedAddresses) {
+                    if (allowed != null && email.equalsIgnoreCase(allowed.trim())) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private String firstHeader(Message message, String name) throws MessagingException {

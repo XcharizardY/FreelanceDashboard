@@ -15,6 +15,7 @@ config/time-tracker-rules.json, adjust the window-title rules, then run:
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import sys
 import time
@@ -32,6 +33,10 @@ except ImportError:  # pragma: no cover - an actionable startup failure
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_CONFIG_PATH = ROOT_DIR / "config" / "time-tracker-rules.json"
+LEGACY_DATABASE = (ROOT_DIR / "data" / "freelance.db").resolve()
+# A window title is only used to recognize which project the user was in.
+# Storing the whole title can capture document names, client names, URLs, etc.
+MAX_SOURCE_WINDOW_CHARS = 200
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS time_suggestions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -65,6 +70,40 @@ class Segment:
     started_at: datetime
 
 
+def default_database_path() -> Path:
+    """Match DatabaseConnection.defaultDatabaseFile() in the Java app."""
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    if local_app_data:
+        return Path(local_app_data) / "FreelanceDashboard" / "freelance.db"
+    return Path.home() / ".freelance-dashboard" / "freelance.db"
+
+
+def resolve_database(config_path: Path, configured: Any) -> Path:
+    if not configured:
+        return default_database_path()
+
+    path = Path(str(configured)).expanduser()
+    if not path.is_absolute():
+        path = config_path.parent / path
+    resolved = path.resolve()
+
+    # The old example pointed at the repo's data folder. Treat that value as
+    # the per-user default; if the Java app has not migrated the file yet,
+    # fall back to the legacy location instead of creating an empty database.
+    if resolved == LEGACY_DATABASE:
+        target = default_database_path()
+        if not target.exists() and resolved.exists():
+            return resolved
+        return target
+    return resolved
+
+
+def truncate_window_title(title: str) -> str:
+    if len(title) <= MAX_SOURCE_WINDOW_CHARS:
+        return title
+    return title[:MAX_SOURCE_WINDOW_CHARS] + "…"
+
+
 def load_config(config_path: Path) -> tuple[Path, float, float, list[Rule]]:
     if not config_path.exists():
         example = config_path.with_suffix(config_path.suffix + ".example")
@@ -73,7 +112,7 @@ def load_config(config_path: Path) -> tuple[Path, float, float, list[Rule]]:
 
     try:
         raw: dict[str, Any] = json.loads(config_path.read_text(encoding="utf-8"))
-        database = (config_path.parent / raw.get("database", "../data/freelance.db")).resolve()
+        database = resolve_database(config_path, raw.get("database", ""))
         poll_seconds = max(float(raw.get("poll_interval_seconds", 5)), 1.0)
         minimum_minutes = max(float(raw.get("minimum_duration_minutes", 2)), 0.0)
         rules = [
@@ -140,7 +179,7 @@ def write_suggestion(database: Path, segment: Segment, ended_at: datetime, minim
                 """,
                 (
                     project_id,
-                    segment.title,
+                    truncate_window_title(segment.title),
                     segment.rule.description,
                     round(elapsed_seconds / 3600, 4),
                     segment.started_at.strftime("%Y-%m-%d %H:%M:%S"),

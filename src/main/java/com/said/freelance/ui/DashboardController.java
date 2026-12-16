@@ -42,6 +42,7 @@ public class DashboardController {
     @FXML private ToggleButton btnProjects;
     @FXML private ToggleButton btnTime;
     @FXML private ToggleButton btnInvoices;
+    @FXML private ToggleButton btnPlatforms;
 
     @FXML private StackPane contentArea;
 
@@ -67,6 +68,7 @@ public class DashboardController {
         btnProjects.setOnAction(e -> loadView("/fxml/project-detail.fxml"));
         btnTime.setOnAction(e -> loadView("/fxml/time-tracker.fxml"));
         btnInvoices.setOnAction(e -> loadView("/fxml/invoice.fxml"));
+        btnPlatforms.setOnAction(e -> loadView("/fxml/imports.fxml"));
 
         loadView("/fxml/home.fxml");
         

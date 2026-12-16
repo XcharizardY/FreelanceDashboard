@@ -13,8 +13,13 @@ imap.username=you@gmail.com
 imap.app_password=xxxxxxxxxxxxxxxx
 
 # Comma-separated list of sender addresses to accept receipts from.
-# Only emails FROM one of these addresses are ever parsed.
+# Matching is exact against the email address (display names are ignored).
+# A blank list disables polling rather than accepting every sender.
 sender.filter=receipts@stripe.com,service@paypal.com
 
 # Only emails whose subject contains this text are considered.
 subject.contains=Payment Received
+
+# Full receipt bodies are personal mail. Leave this false unless you need to
+# inspect a parsing problem; when true, only the first 2 KB are stored.
+store.raw.receipt=false

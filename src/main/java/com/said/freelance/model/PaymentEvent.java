@@ -1,5 +1,7 @@
 package com.said.freelance.model;
 
+import com.said.freelance.util.Money;
+
 /**
  * A single row from the payment_events ledger - one entry per payment
  * signal received, whether from the real IMAP poller or the local QA
@@ -11,7 +13,7 @@ public class PaymentEvent {
     private int id;
     private String invoiceNumber;
     private double amount;
-    private String source;       // 'IMAP' or 'QA_SANDBOX'
+    private String source;       // 'IMAP', 'QA_SANDBOX', or 'MANUAL'
     private String status;       // 'MATCHED', 'PARTIAL', 'UNMATCHED', 'REJECTED'
     private String messageId;    // email Message-ID, or a synthetic id for sandbox events
     private String rawReceipt;   // raw email body / raw JSON payload, kept for debugging
@@ -41,6 +43,6 @@ public class PaymentEvent {
     public void setProcessedAt(String processedAt) { this.processedAt = processedAt; }
 
     public String getAmountFormatted() {
-        return String.format("$%,.2f", amount);
+        return Money.format(amount);
     }
 }

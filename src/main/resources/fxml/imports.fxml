@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns="http://javafx.com/javafx/17" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.said.freelance.ui.ImportsController">
+
+    <HBox styleClass="page-header" alignment="CENTER_LEFT">
+        <VBox spacing="4.0">
+            <Label text="Platform Income" styleClass="page-title"/>
+            <Label text="Import Upwork and Fiverr earnings exports, review them, then add them to revenue."
+                   styleClass="page-subtitle"/>
+        </VBox>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button fx:id="platformButton" text="Upwork" styleClass="button, btn-secondary"/>
+        <Button text="+ Choose CSV" onAction="#handleChooseFile" styleClass="button, accent"/>
+    </HBox>
+
+    <VBox VBox.vgrow="ALWAYS" styleClass="table-container" spacing="10.0">
+        <HBox spacing="10.0" alignment="CENTER_LEFT">
+            <Label fx:id="lastImportLabel" text="No CSV imported in this session."
+                   styleClass="page-subtitle"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label text="Show:" styleClass="page-subtitle"/>
+            <Button fx:id="statusButton" text="Pending" styleClass="button, btn-secondary"/>
+            <Label fx:id="selectionLabel" text="" styleClass="page-subtitle"/>
+        </HBox>
+
+        <HBox spacing="10.0" alignment="CENTER_LEFT">
+            <Label text="Match selected to:"/>
+            <Button fx:id="clientMatchButton" text="Client..." styleClass="button, btn-secondary"/>
+            <Button fx:id="projectMatchButton" text="Project..." styleClass="button, btn-secondary"/>
+            <Button fx:id="applyMatchButton" text="Apply" onAction="#handleApplyMatch"
+                    styleClass="button, btn-secondary"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button fx:id="restoreButton" text="Restore to pending" onAction="#handleRestoreSelected"
+                    styleClass="button, btn-secondary" visible="false" managed="false"/>
+            <Button fx:id="ignoreButton" text="Ignore selected" onAction="#handleIgnoreSelected"
+                    styleClass="button, btn-secondary"/>
+            <Button fx:id="importButton" text="Import selected" onAction="#handleImportSelected"
+                    styleClass="button, accent"/>
+        </HBox>
+
+        <Label fx:id="warningLabel" text="" wrapText="true" managed="false" visible="false"
+               styleClass="page-subtitle"/>
+
+        <TableView fx:id="incomeTable" styleClass="table-view" VBox.vgrow="ALWAYS">
+            <columns>
+                <TableColumn fx:id="includeCol" text="Include" prefWidth="62.0" minWidth="58.0"
+                             sortable="false" resizable="false"/>
+                <TableColumn fx:id="dateCol" text="Date" prefWidth="100.0" minWidth="90.0"/>
+                <TableColumn fx:id="typeCol" text="Type" prefWidth="90.0" minWidth="80.0"/>
+                <TableColumn fx:id="descriptionCol" text="Description" prefWidth="240.0" minWidth="170.0"/>
+                <TableColumn fx:id="clientCol" text="Client / Project" prefWidth="160.0" minWidth="110.0"/>
+                <TableColumn fx:id="grossCol" text="Gross" prefWidth="80.0" minWidth="70.0"/>
+                <TableColumn fx:id="feeCol" text="Fee" prefWidth="75.0" minWidth="65.0"/>
+                <TableColumn fx:id="netCol" text="Net" prefWidth="85.0" minWidth="75.0"/>
+                <TableColumn fx:id="statusCol" text="Status" prefWidth="85.0" minWidth="75.0"/>
+                <TableColumn fx:id="warningCol" text="Review note" prefWidth="190.0" minWidth="140.0"/>
+            </columns>
+            <columnResizePolicy>
+                <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
+            </columnResizePolicy>
+        </TableView>
+    </VBox>
+</VBox>

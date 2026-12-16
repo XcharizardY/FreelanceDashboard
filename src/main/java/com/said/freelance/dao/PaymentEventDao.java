@@ -1,6 +1,7 @@
 package com.said.freelance.dao;
 
 import com.said.freelance.model.PaymentEvent;
+import com.said.freelance.util.Money;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -13,12 +14,19 @@ import java.util.Optional;
 
 /**
  * Owns all reads/writes against payment_events, plus the matching invoice
- * status transition. This is the one place both PaymentEmailPoller (real
- * IMAP receipts) and PaymentWebhookSandbox (local QA traffic) go through,
- * so the "how does a payment event actually update an invoice" logic only
- * exists once.
+ * status transition. This is the one place PaymentEmailPoller (real IMAP
+ * receipts), PaymentWebhookSandbox (local QA traffic), and the manual
+ * "Mark Paid" action all go through, so the "how does a payment event
+ * actually update an invoice" logic only exists once.
  */
 public class PaymentEventDao {
+
+    /**
+     * Raw receipt text is debugging evidence only. Capping it at the DAO
+     * boundary means a malformed/oversized email or QA payload cannot bloat
+     * the database even when raw storage is explicitly enabled.
+     */
+    private static final int MAX_RAW_RECEIPT_CHARS = 2_000;
 
     public record RecordResult(boolean inserted, boolean invoiceMatched, PaymentEvent event) {}
 
@@ -47,7 +55,7 @@ public class PaymentEventDao {
                 String status;
                 if (invoice.isEmpty()) {
                     status = "UNMATCHED";
-                } else if (amount <= 0 || !Double.isFinite(amount)) {
+                } else if (amount <= 0 || !Double.isFinite(amount) || amount > Money.MAX_AMOUNT) {
                     status = "REJECTED";
                 } else {
                     double remaining = invoice.get().amount() - invoice.get().alreadyPaid();
@@ -67,7 +75,8 @@ public class PaymentEventDao {
                 }
 
                 PaymentEvent event = new PaymentEvent(invoiceNumber, amount, source, status, messageId, rawReceipt);
-                boolean inserted = insert(conn, event);
+                Integer matchedInvoiceId = invoice.map(InvoiceLookup::id).orElse(null);
+                boolean inserted = insert(conn, event, matchedInvoiceId);
 
                 boolean invoiceUpdated = false;
                 if (inserted && "MATCHED".equals(status)) {
@@ -91,10 +100,16 @@ public class PaymentEventDao {
     private record InvoiceLookup(int id, double amount, double alreadyPaid) {}
 
     private Optional<InvoiceLookup> findInvoice(Connection conn, String invoiceNumber) throws SQLException {
+        // Sum by invoice_id, which is the immutable identity of the invoice
+        // this event was reconciled against. The invoice_number fallback is
+        // only for legacy rows written before invoice_id existed. Summing by
+        // number alone would let a recycled number inherit old payments.
         String sql = "SELECT i.id, i.amount, " +
-                     "COALESCE((SELECT SUM(pe.amount) FROM payment_events pe " +
-                     "          WHERE pe.invoice_number = i.invoice_number COLLATE NOCASE " +
-                     "          AND pe.status IN ('MATCHED', 'PARTIAL')), 0) AS already_paid " +
+                     "COALESCE((SELECT SUM(COALESCE(pe.amount, 0)) FROM payment_events pe " +
+                     "          WHERE pe.status IN ('MATCHED', 'PARTIAL') " +
+                     "          AND (pe.invoice_id = i.id OR (pe.invoice_id IS NULL " +
+                     "               AND pe.invoice_number = i.invoice_number COLLATE NOCASE " +
+                     "               AND date(pe.processed_at) >= i.issue_date))), 0) AS already_paid " +
                      "FROM invoices i WHERE i.invoice_number = ? COLLATE NOCASE " +
                      "ORDER BY i.id LIMIT 1";
         try (PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -109,10 +124,78 @@ public class PaymentEventDao {
         }
     }
 
+    /**
+     * Records an explicit "Mark Paid" click as a real ledger entry, so the
+     * balance is covered exactly once even if a matching email arrives later.
+     * Returns false when the invoice is missing or already paid.
+     */
+    public boolean recordManualPayment(int invoiceId) {
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                String invoiceNumber;
+                try (PreparedStatement stmt = conn.prepareStatement(
+                    "SELECT invoice_number FROM invoices WHERE id = ? AND status != 'Paid'")) {
+                    stmt.setInt(1, invoiceId);
+                    try (ResultSet rs = stmt.executeQuery()) {
+                        if (!rs.next()) {
+                            conn.rollback();
+                            return false;
+                        }
+                        invoiceNumber = rs.getString("invoice_number");
+                    }
+                }
+
+                // Record only the remaining balance. If a PARTIAL payment is
+                // already in the ledger, writing the full invoice amount would
+                // overstate collected revenue.
+                Optional<InvoiceLookup> lookup = findInvoice(conn, invoiceNumber);
+                if (lookup.isEmpty() || lookup.get().id() != invoiceId) {
+                    conn.rollback();
+                    return false;
+                }
+                double amount = com.said.freelance.util.Money.round(
+                    lookup.get().amount() - lookup.get().alreadyPaid());
+                if (amount <= 0) {
+                    conn.rollback();
+                    return false;
+                }
+
+                try (PreparedStatement stmt = conn.prepareStatement(
+                    "INSERT INTO payment_events " +
+                    "(invoice_number, amount, source, status, message_id, invoice_id) " +
+                    "VALUES (?, ?, 'MANUAL', 'MATCHED', ?, ?)")) {
+                    stmt.setString(1, invoiceNumber);
+                    stmt.setDouble(2, amount);
+                    stmt.setString(3, "manual:" + invoiceId + ":" + java.util.UUID.randomUUID());
+                    stmt.setInt(4, invoiceId);
+                    stmt.executeUpdate();
+                }
+                try (PreparedStatement stmt = conn.prepareStatement(
+                    "UPDATE invoices SET status = 'Paid' WHERE id = ? AND status != 'Paid'")) {
+                    stmt.setInt(1, invoiceId);
+                    stmt.executeUpdate();
+                }
+
+                conn.commit();
+                return true;
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        } catch (SQLException e) {
+            System.err.println("PaymentEventDao.recordManualPayment: " + e.getMessage());
+            return false;
+        }
+    }
+
     /** Returns false (instead of throwing) when message_id already exists - that's the expected dedup path. */
-    private boolean insert(Connection conn, PaymentEvent event) throws SQLException {
-        String sql = "INSERT INTO payment_events (invoice_number, amount, source, status, message_id, raw_receipt) " +
-                     "VALUES (?, ?, ?, ?, ?, ?)";
+    private boolean insert(Connection conn, PaymentEvent event, Integer invoiceId) throws SQLException {
+        String sql = "INSERT INTO payment_events " +
+                     "(invoice_number, amount, source, status, message_id, raw_receipt, invoice_id) " +
+                     "VALUES (?, ?, ?, ?, ?, ?, ?)";
         try (PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             stmt.setString(1, event.getInvoiceNumber());
             if (Double.isFinite(event.getAmount())) {
@@ -125,7 +208,12 @@ public class PaymentEventDao {
             stmt.setString(3, event.getSource());
             stmt.setString(4, event.getStatus());
             stmt.setString(5, event.getMessageId());
-            stmt.setString(6, event.getRawReceipt());
+            stmt.setString(6, limitedRawReceipt(event.getRawReceipt()));
+            if (invoiceId == null) {
+                stmt.setNull(7, java.sql.Types.INTEGER);
+            } else {
+                stmt.setInt(7, invoiceId);
+            }
             stmt.executeUpdate();
             try (ResultSet keys = stmt.getGeneratedKeys()) {
                 if (keys.next()) {
@@ -139,6 +227,12 @@ public class PaymentEventDao {
             }
             throw e;
         }
+    }
+
+    private static String limitedRawReceipt(String rawReceipt) {
+        if (rawReceipt == null) return null;
+        if (rawReceipt.length() <= MAX_RAW_RECEIPT_CHARS) return rawReceipt;
+        return rawReceipt.substring(0, MAX_RAW_RECEIPT_CHARS) + "\n…[truncated]";
     }
 
     private boolean markPaid(Connection conn, int invoiceId) throws SQLException {

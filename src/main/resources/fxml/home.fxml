@@ -26,8 +26,10 @@
 
             <VBox spacing="12.0" HBox.hgrow="ALWAYS">
                 <HBox styleClass="metric-card, metric-card-compact" alignment="CENTER_LEFT" spacing="14.0" VBox.vgrow="ALWAYS">
-                    <VBox HBox.hgrow="ALWAYS">
+                    <VBox HBox.hgrow="ALWAYS" spacing="2.0">
                         <Label text="MONTHLY REVENUE" styleClass="metric-label"/>
+                        <Label fx:id="platformRevenueLabel" text="" styleClass="page-subtitle"
+                               style="-fx-font-size: 10px;"/>
                     </VBox>
                     <Label fx:id="revenueLabel" text="0.00" styleClass="metric-value, metric-value-compact"/>
                 </HBox>

@@ -1,5 +1,7 @@
 package com.said.freelance.model;
 
+import com.said.freelance.util.Money;
+
 public class Invoice {
     private int id;
     private String invoiceNumber;
@@ -23,7 +25,7 @@ public class Invoice {
     // --- Custom UI Getters used by PropertyValueFactory ---
     
     public String getAmountFormatted() {
-        return String.format("$%,.2f", amount);
+        return Money.format(amount);
     }
 
     // --- Standard Getters & Setters ---

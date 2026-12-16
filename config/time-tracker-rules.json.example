@@ -1,5 +1,5 @@
 {
-  "database": "../data/freelance.db",
+  "database": "",
   "poll_interval_seconds": 5,
   "minimum_duration_minutes": 2,
   "rules": [
