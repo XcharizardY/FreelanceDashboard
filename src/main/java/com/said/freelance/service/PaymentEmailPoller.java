@@ -53,6 +53,7 @@ public class PaymentEmailPoller extends ScheduledService<List<PaymentEvent>> {
 
     private List<PaymentEvent> pollOnce(PaymentEmailConfig config) {
         List<PaymentEvent> newlyRecorded = new ArrayList<>();
+        PollStats stats = new PollStats();
 
         java.util.Properties props = new java.util.Properties();
         props.put("mail.store.protocol", "imaps");
@@ -74,7 +75,7 @@ public class PaymentEmailPoller extends ScheduledService<List<PaymentEvent>> {
                 Message[] messages = inbox.search(term);
 
                 for (Message message : messages) {
-                    processMessage(message, newlyRecorded, config);
+                    processMessage(message, newlyRecorded, config, stats);
                 }
             } finally {
                 inbox.close(false);
@@ -84,6 +85,12 @@ public class PaymentEmailPoller extends ScheduledService<List<PaymentEvent>> {
             // log and let the next scheduled cycle try again rather than
             // crashing the background service.
             System.err.println("PaymentEmailPoller: " + e.getMessage());
+        }
+
+        if (stats.authSkipped > 0) {
+            System.err.println("PaymentEmailPoller: skipped " + stats.authSkipped +
+                " message(s) because SPF/DKIM could not be verified (" +
+                stats.firstAuthReason + ").");
         }
 
         return newlyRecorded;
@@ -106,14 +113,24 @@ public class PaymentEmailPoller extends ScheduledService<List<PaymentEvent>> {
     }
 
     private void processMessage(Message message, List<PaymentEvent> newlyRecorded,
-                                PaymentEmailConfig config) {
+                                PaymentEmailConfig config, PollStats stats) {
         try {
             if (!isTrustedSender(message, config)) {
                 return;
             }
 
+            if (config.isRequireAuthPass()) {
+                EmailAuthentication.Result auth = EmailAuthentication.evaluate(
+                    message.getHeader("Authentication-Results"), config.getAuthservId());
+                if (!auth.passed()) {
+                    stats.authSkipped++;
+                    if (stats.firstAuthReason == null) stats.firstAuthReason = auth.reason();
+                    return;
+                }
+            }
+
             String subject = message.getSubject();
-            String body = extractText(message);
+            String body = EmailTextExtractor.extract(message);
             String messageId = firstHeader(message, "Message-ID");
             if (messageId == null) {
                 // Extremely unusual for real mail, but without a stable id
@@ -179,32 +196,8 @@ public class PaymentEmailPoller extends ScheduledService<List<PaymentEvent>> {
         return (values != null && values.length > 0) ? values[0] : null;
     }
 
-    /** Flattens a (possibly multipart) message down to its plain-text content. */
-    private String extractText(Message message) {
-        try {
-            return extractText(message.getContent());
-        } catch (Exception e) {
-            return "";
-        }
-    }
-
-    private String extractText(Object content) throws Exception {
-        if (content instanceof String s) {
-            return s;
-        }
-        if (content instanceof Multipart multipart) {
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < multipart.getCount(); i++) {
-                BodyPart part = multipart.getBodyPart(i);
-                Object partContent = part.getContent();
-                if (part.isMimeType("text/plain") || part.isMimeType("text/html")) {
-                    sb.append(extractText(partContent)).append("\n");
-                } else if (partContent instanceof Multipart nested) {
-                    sb.append(extractText(nested)).append("\n");
-                }
-            }
-            return sb.toString();
-        }
-        return "";
+    private static final class PollStats {
+        int authSkipped;
+        String firstAuthReason;
     }
 }

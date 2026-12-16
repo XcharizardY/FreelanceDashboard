@@ -28,11 +28,14 @@ public class PaymentEmailConfig {
     private final List<String> senderFilters;
     private final String subjectContains;
     private final boolean storeRawReceipt;
+    private final boolean requireAuthPass;
+    private final String authservId;
     private final boolean configured;
 
     private PaymentEmailConfig(String host, int port, String username, String appPassword,
                                 List<String> senderFilters, String subjectContains,
-                                boolean storeRawReceipt, boolean configured) {
+                                boolean storeRawReceipt, boolean requireAuthPass,
+                                String authservId, boolean configured) {
         this.host = host;
         this.port = port;
         this.username = username;
@@ -40,6 +43,8 @@ public class PaymentEmailConfig {
         this.senderFilters = senderFilters;
         this.subjectContains = subjectContains;
         this.storeRawReceipt = storeRawReceipt;
+        this.requireAuthPass = requireAuthPass;
+        this.authservId = authservId;
         this.configured = configured;
     }
 
@@ -50,7 +55,8 @@ public class PaymentEmailConfig {
         } catch (IOException | IllegalArgumentException e) {
             // No config file yet (or an unreadable one) - polling is simply
             // off until the user creates a valid file.
-            return new PaymentEmailConfig(null, 993, null, null, List.of(), null, false, false);
+            return new PaymentEmailConfig(null, 993, null, null, List.of(), null,
+                false, true, "", false);
         }
 
         return fromProperties(props);
@@ -65,6 +71,9 @@ public class PaymentEmailConfig {
         String subjectContains = props.getProperty("subject.contains", "Payment Received");
         boolean storeRawReceipt = Boolean.parseBoolean(
             props.getProperty("store.raw.receipt", "false"));
+        boolean requireAuthPass = Boolean.parseBoolean(
+            props.getProperty("auth.require.pass", "true"));
+        String authservId = props.getProperty("auth.authserv.id", "").trim();
 
         List<String> senderFilters = senderFilterRaw.isBlank()
             ? List.of()
@@ -78,7 +87,7 @@ public class PaymentEmailConfig {
             && !senderFilters.isEmpty();
 
         return new PaymentEmailConfig(host, port, username, appPassword, senderFilters,
-            subjectContains, storeRawReceipt, configured);
+            subjectContains, storeRawReceipt, requireAuthPass, authservId, configured);
     }
 
     private static int parsePort(String raw, int fallback) {
@@ -99,4 +108,6 @@ public class PaymentEmailConfig {
     public List<String> getSenderFilters() { return senderFilters; }
     public String getSubjectContains() { return subjectContains; }
     public boolean isStoreRawReceipt() { return storeRawReceipt; }
+    public boolean isRequireAuthPass() { return requireAuthPass; }
+    public String getAuthservId() { return authservId; }
 }

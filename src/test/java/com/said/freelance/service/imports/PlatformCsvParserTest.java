@@ -93,6 +93,10 @@ class PlatformCsvParserTest {
         CsvFormatException error = assertThrows(CsvFormatException.class,
             () -> new UpworkCsvParser().parse(document, "bad.csv"));
         assertTrue(error.getMessage().contains("amount"));
+        assertTrue(error.getMessage().contains("Date"));
+        assertTrue(error.getMessage().contains("Description"),
+            "The real header row must be shown so unknown exports can be diagnosed: "
+                + error.getMessage());
         assertEquals(List.of("amount"), error.getMissingFields());
     }
 
@@ -103,6 +107,8 @@ class PlatformCsvParserTest {
         CsvFormatException error = assertThrows(CsvFormatException.class,
             () -> new FiverrCsvParser().parse(document, "bad.csv"));
         assertTrue(error.getMessage().contains("date"));
+        assertTrue(error.getMessage().contains("Description"));
+        assertTrue(error.getMessage().contains("Amount"));
     }
 
     @Test

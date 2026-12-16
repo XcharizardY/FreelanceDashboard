@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Properties;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -39,6 +40,31 @@ class PaymentEmailConfigTest {
             "sender.filter=receipts@stripe.com\nstore.raw.receipt=true"));
 
         assertTrue(config.isStoreRawReceipt());
+    }
+
+    @Test
+    void spfAndDkimAreRequiredByDefault() {
+        PaymentEmailConfig config = PaymentEmailConfig.fromProperties(properties(
+            "sender.filter=receipts@stripe.com"));
+
+        assertTrue(config.isRequireAuthPass());
+        assertEquals("", config.getAuthservId());
+    }
+
+    @Test
+    void authRequirementCanBeDisabledForProvidersWithoutTheHeader() {
+        PaymentEmailConfig config = PaymentEmailConfig.fromProperties(properties(
+            "sender.filter=receipts@stripe.com\nauth.require.pass=false"));
+
+        assertFalse(config.isRequireAuthPass());
+    }
+
+    @Test
+    void theExpectedAuthservIdIsTrimmed() {
+        PaymentEmailConfig config = PaymentEmailConfig.fromProperties(properties(
+            "sender.filter=receipts@stripe.com\nauth.authserv.id=  mx.google.com  "));
+
+        assertEquals("mx.google.com", config.getAuthservId());
     }
 
     private Properties properties(String extra) {
