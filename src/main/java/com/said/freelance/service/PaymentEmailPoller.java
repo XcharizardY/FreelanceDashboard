@@ -148,7 +148,8 @@ public class PaymentEmailPoller extends ScheduledService<List<PaymentEvent>> {
             // database unless the user explicitly opts in for debugging.
             String rawReceipt = config.isStoreRawReceipt() ? body : null;
             PaymentEventDao.RecordResult result = paymentEventDao.recordEvent(
-                payment.invoiceNumber(), payment.amount(), "IMAP", messageId, rawReceipt);
+                payment.invoiceNumber(), payment.amount(), payment.currency(),
+                "IMAP", messageId, rawReceipt);
 
             if (result.inserted()) {
                 newlyRecorded.add(result.event());

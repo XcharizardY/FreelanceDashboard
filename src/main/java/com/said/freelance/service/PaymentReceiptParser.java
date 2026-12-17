@@ -40,13 +40,17 @@ public class PaymentReceiptParser {
         Pattern.CASE_INSENSITIVE
     );
 
-    // Accepts "$1,234.56", "$1234.56", "USD 550.00" and "550.00 USD".
-    // The two numeric alternatives are intentional: the comma-grouped branch
-    // handles thousands separators, while the plain \d+ branch handles
-    // unseparated values such as $1234.56 without truncating them to $123.
+    // Accepts "$1,234.56", "$1234.56", "USD 550.00", "550.00 USD", "€550,00"
+    // and "550,00 €". A currency marker (symbol or code) is required on at
+    // least one side so invoice years and quantities are never mistaken for
+    // money. The numeric part supports both decimal conventions; Money.parse
+    // decides whether a comma is a decimal separator or a thousands separator.
+    // A suffix must not be followed by another number: in
+    // "INV-2026-001 $550.00" the '$' belongs to 550.00, not to 001.
     private static final Pattern AMOUNT = Pattern.compile(
-        "(?:\\$\\s*|\\bUSD\\s*)((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d{1,2})?)" +
-        "|\\b((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d{1,2})?)\\s*USD\\b",
+        "(?:(?<prefix>US\\$|CA\\$|C\\$|A\\$|\\$|€|£|\\bUSD\\b|\\bEUR\\b|\\bGBP\\b|\\bCAD\\b|\\bAUD\\b)[\\s\\u00A0]*)?" +
+        "(?<amount>(?:\\d{1,3}(?:[.,]\\d{3})+|\\d+)(?:[.,]\\d{1,2})?)" +
+        "(?:[\\s\\u00A0]*(?<suffix>US\\$|CA\\$|C\\$|A\\$|USD\\b|EUR\\b|GBP\\b|CAD\\b|AUD\\b|€|£|\\$)(?![\\s\\u00A0]*\\d))?",
         Pattern.CASE_INSENSITIVE
     );
 
@@ -136,7 +140,7 @@ public class PaymentReceiptParser {
 
 
 
-    public record ParsedPayment(String invoiceNumber, double amount) {}
+    public record ParsedPayment(String invoiceNumber, double amount, String currency) {}
 
     public static Optional<ParsedPayment> parse(String subject, String body) {
         String subjectText = subject == null ? "" : subject;
@@ -180,12 +184,12 @@ public class PaymentReceiptParser {
 
         // Amounts come only from the subject and the non-quoted body. A quote
         // is an old message; its totals must never be treated as new money.
-        OptionalDouble amount = findAmount(subjectText + "\n" + unquotedBody);
-        if (amount.isEmpty()) {
+        Optional<Money.ParsedAmount> parsedAmount = findAmountWithCurrency(subjectText + "\n" + unquotedBody);
+        if (parsedAmount.isEmpty()) {
             return Optional.empty();
         }
 
-        return Optional.of(new ParsedPayment(invoiceNumber.get(), amount.getAsDouble()));
+        return Optional.of(new ParsedPayment(invoiceNumber.get(), parsedAmount.get().amount(), parsedAmount.get().currency()));
     }
 
     private static Set<String> findInvoiceNumbers(String text) {
@@ -205,12 +209,18 @@ public class PaymentReceiptParser {
         return found;
     }
 
-    private static OptionalDouble findAmount(String text) {
+    private static Optional<Money.ParsedAmount> findAmountWithCurrency(String text) {
         Candidate best = null;
         Matcher matcher = AMOUNT.matcher(text);
 
         while (matcher.find()) {
-            String raw = matcher.group(1) != null ? matcher.group(1) : matcher.group(2);
+            String currency = currencyOf(matcher);
+            if (currency == null) {
+                // A bare number (invoice year, quantity, date) is not money.
+                continue;
+            }
+
+            String raw = matcher.group("amount");
             OptionalDouble parsed = Money.parse(raw);
             if (parsed.isEmpty() || parsed.getAsDouble() <= 0) continue;
 
@@ -223,11 +233,29 @@ public class PaymentReceiptParser {
 
             if (best == null || score > best.score()
                     || (score == best.score() && matcher.start() > best.start())) {
-                best = new Candidate(parsed.getAsDouble(), matcher.start(), score);
+                best = new Candidate(parsed.getAsDouble(), currency, matcher.start(), score);
             }
         }
 
-        return best == null ? OptionalDouble.empty() : OptionalDouble.of(best.amount());
+        return best == null
+            ? Optional.empty()
+            : Optional.of(new Money.ParsedAmount(best.amount(), best.currency()));
+    }
+
+    /** Reads the currency marker adjacent to the matched amount, if any. */
+    private static String currencyOf(Matcher matcher) {
+        String marker = matcher.group("prefix");
+        if (marker == null) marker = matcher.group("suffix");
+        if (marker == null || marker.isBlank()) return null;
+
+        return switch (marker.toUpperCase(Locale.ROOT)) {
+            case "$", "US$", "USD" -> "USD";
+            case "€", "EUR" -> "EUR";
+            case "£", "GBP" -> "GBP";
+            case "CA$", "C$", "CAD" -> "CAD";
+            case "A$", "AUD" -> "AUD";
+            default -> null;
+        };
     }
 
     private static int score(String text, int start, int end) {
@@ -402,5 +430,5 @@ public class PaymentReceiptParser {
         return kept.toString();
     }
 
-    private record Candidate(double amount, int start, int score) {}
+    private record Candidate(double amount, String currency, int start, int score) {}
 }

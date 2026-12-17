@@ -52,13 +52,13 @@ class PaymentEventDaoTest {
         int invoiceId = TestDatabase.insertInvoice("INV-2099-002", clientId, 100, "Sent");
 
         var partial = paymentEventDao.recordEvent(
-            "INV-2099-002", 40, "QA_SANDBOX", "msg-1", null);
+            "INV-2099-002", 40, "USD", "QA_SANDBOX", "msg-1", null);
         assertTrue(partial.inserted());
         assertEquals("PARTIAL", partial.event().getStatus());
         assertEquals("Sent", TestDatabase.queryString("SELECT status FROM invoices WHERE id = ?", invoiceId));
 
         var remainder = paymentEventDao.recordEvent(
-            "INV-2099-002", 60, "QA_SANDBOX", "msg-2", null);
+            "INV-2099-002", 60, "USD", "QA_SANDBOX", "msg-2", null);
         assertTrue(remainder.inserted());
         assertEquals("MATCHED", remainder.event().getStatus());
         assertEquals("Paid", TestDatabase.queryString("SELECT status FROM invoices WHERE id = ?", invoiceId));
@@ -71,7 +71,7 @@ class PaymentEventDaoTest {
         String oversized = "x".repeat(5000);
 
         paymentEventDao.recordEvent(
-            "INV-2099-010", 100, "IMAP", "raw-cap", oversized);
+            "INV-2099-010", 100, "USD", "IMAP", "raw-cap", oversized);
 
         String stored = TestDatabase.queryString(
             "SELECT raw_receipt FROM payment_events WHERE message_id = 'raw-cap'");
@@ -81,14 +81,46 @@ class PaymentEventDaoTest {
     }
 
     @Test
+    void aNonUsdPaymentCannotSettleAUsdInvoice() throws SQLException {
+        int clientId = TestDatabase.insertClient("Acme");
+        int invoiceId = TestDatabase.insertInvoice("INV-2099-011", clientId, 100, "Sent");
+
+        var result = paymentEventDao.recordEvent(
+            "INV-2099-011", 100, "EUR", "IMAP", "euro-payment", null);
+
+        assertTrue(result.inserted());
+        assertEquals("UNMATCHED", result.event().getStatus());
+        assertEquals("EUR", result.event().getCurrency());
+        assertEquals("Sent", TestDatabase.queryString(
+            "SELECT status FROM invoices WHERE id = ?", invoiceId));
+        assertEquals("EUR", TestDatabase.queryString(
+            "SELECT currency FROM payment_events WHERE message_id = 'euro-payment'"));
+    }
+
+    @Test
+    void aUsdPaymentAfterANonUsdEventStillSettlesTheInvoice() throws SQLException {
+        int clientId = TestDatabase.insertClient("Acme");
+        int invoiceId = TestDatabase.insertInvoice("INV-2099-012", clientId, 100, "Sent");
+
+        paymentEventDao.recordEvent(
+            "INV-2099-012", 100, "EUR", "IMAP", "euro-first", null);
+        var usd = paymentEventDao.recordEvent(
+            "INV-2099-012", 100, "USD", "IMAP", "usd-second", null);
+
+        assertEquals("MATCHED", usd.event().getStatus());
+        assertEquals("Paid", TestDatabase.queryString(
+            "SELECT status FROM invoices WHERE id = ?", invoiceId));
+    }
+
+    @Test
     void duplicateMessageIdIsIgnored() throws SQLException {
         int clientId = TestDatabase.insertClient("Acme");
         TestDatabase.insertInvoice("INV-2099-003", clientId, 100, "Sent");
 
         var first = paymentEventDao.recordEvent(
-            "INV-2099-003", 100, "IMAP", "same-message", null);
+            "INV-2099-003", 100, "USD", "IMAP", "same-message", null);
         var second = paymentEventDao.recordEvent(
-            "INV-2099-003", 100, "IMAP", "same-message", null);
+            "INV-2099-003", 100, "USD", "IMAP", "same-message", null);
 
         assertTrue(first.inserted());
         assertFalse(second.inserted());
@@ -101,7 +133,7 @@ class PaymentEventDaoTest {
         int invoiceId = TestDatabase.insertInvoice("INV-2099-004", clientId, 100, "Sent");
 
         var result = paymentEventDao.recordEvent(
-            "INV-2099-004", 150, "QA_SANDBOX", "msg-over", null);
+            "INV-2099-004", 150, "USD", "QA_SANDBOX", "msg-over", null);
 
         assertEquals("REJECTED", result.event().getStatus());
         assertEquals("Sent", TestDatabase.queryString("SELECT status FROM invoices WHERE id = ?", invoiceId));
@@ -113,7 +145,7 @@ class PaymentEventDaoTest {
         int invoiceId = TestDatabase.insertInvoice("INV-2099-006", clientId, 100, "Sent");
 
         var partial = paymentEventDao.recordEvent(
-            "INV-2099-006", 40, "QA_SANDBOX", "partial-1", null);
+            "INV-2099-006", 40, "USD", "QA_SANDBOX", "partial-1", null);
         assertEquals("PARTIAL", partial.event().getStatus());
 
         assertTrue(paymentEventDao.recordManualPayment(invoiceId));
@@ -129,7 +161,7 @@ class PaymentEventDaoTest {
         int oldInvoiceId = TestDatabase.insertInvoice("INV-2099-005", clientId, 100, "Sent");
 
         var oldPayment = paymentEventDao.recordEvent(
-            "INV-2099-005", 100, "QA_SANDBOX", "old-payment", null);
+            "INV-2099-005", 100, "USD", "QA_SANDBOX", "old-payment", null);
         assertEquals("MATCHED", oldPayment.event().getStatus());
 
         // Simulate the pre-fix state: the number is freed when the old invoice
@@ -138,7 +170,7 @@ class PaymentEventDaoTest {
         int newInvoiceId = TestDatabase.insertInvoice("INV-2099-005", clientId, 100, "Sent");
 
         var newPayment = paymentEventDao.recordEvent(
-            "INV-2099-005", 100, "QA_SANDBOX", "new-payment", null);
+            "INV-2099-005", 100, "USD", "QA_SANDBOX", "new-payment", null);
 
         assertTrue(newPayment.inserted());
         assertEquals("MATCHED", newPayment.event().getStatus());

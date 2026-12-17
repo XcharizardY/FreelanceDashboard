@@ -126,7 +126,7 @@ public class PaymentWebhookSandbox {
             ? payload.messageId()
             : "qa-" + UUID.randomUUID();
         PaymentEventDao.RecordResult result = paymentEventDao.recordEvent(
-            payload.invoiceNumber(), payload.amount(), "QA_SANDBOX", syntheticId, rawBody);
+            payload.invoiceNumber(), payload.amount(), "USD", "QA_SANDBOX", syntheticId, rawBody);
 
         if (result.event() == null) {
             ctx.status(500).json(Map.of("error", "could not record event"));

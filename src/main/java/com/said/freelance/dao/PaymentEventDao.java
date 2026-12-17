@@ -45,8 +45,8 @@ public class PaymentEventDao {
      * message_id was already recorded, so callers (poller / sandbox) can
      * safely call this once per candidate without their own dedup logic.
      */
-    public RecordResult recordEvent(String invoiceNumber, double amount, String source,
-                                     String messageId, String rawReceipt) {
+    public RecordResult recordEvent(String invoiceNumber, double amount, String currency,
+                                     String source, String messageId, String rawReceipt) {
         try (Connection conn = DatabaseConnection.getConnection()) {
             conn.setAutoCommit(false);
             try {
@@ -57,6 +57,12 @@ public class PaymentEventDao {
                     status = "UNMATCHED";
                 } else if (amount <= 0 || !Double.isFinite(amount) || amount > Money.MAX_AMOUNT) {
                     status = "REJECTED";
+                } else if (!"USD".equalsIgnoreCase(currency)) {
+                    // Invoices have no currency column and are denominated in
+                    // USD. A EUR/GBP receipt cannot settle a USD balance
+                    // without an exchange rate, so keep it in the ledger for
+                    // manual review instead of marking the invoice paid.
+                    status = "UNMATCHED";
                 } else {
                     double remaining = invoice.get().amount() - invoice.get().alreadyPaid();
                     if (remaining <= 0.01) {
@@ -74,7 +80,7 @@ public class PaymentEventDao {
                     }
                 }
 
-                PaymentEvent event = new PaymentEvent(invoiceNumber, amount, source, status, messageId, rawReceipt);
+                PaymentEvent event = new PaymentEvent(invoiceNumber, amount, currency, source, status, messageId, rawReceipt);
                 Integer matchedInvoiceId = invoice.map(InvoiceLookup::id).orElse(null);
                 boolean inserted = insert(conn, event, matchedInvoiceId);
 
@@ -107,6 +113,7 @@ public class PaymentEventDao {
         String sql = "SELECT i.id, i.amount, " +
                      "COALESCE((SELECT SUM(COALESCE(pe.amount, 0)) FROM payment_events pe " +
                      "          WHERE pe.status IN ('MATCHED', 'PARTIAL') " +
+                     "          AND upper(pe.currency) = 'USD' " +
                      "          AND (pe.invoice_id = i.id OR (pe.invoice_id IS NULL " +
                      "               AND pe.invoice_number = i.invoice_number COLLATE NOCASE " +
                      "               AND date(pe.processed_at) >= i.issue_date))), 0) AS already_paid " +
@@ -163,8 +170,8 @@ public class PaymentEventDao {
 
                 try (PreparedStatement stmt = conn.prepareStatement(
                     "INSERT INTO payment_events " +
-                    "(invoice_number, amount, source, status, message_id, invoice_id) " +
-                    "VALUES (?, ?, 'MANUAL', 'MATCHED', ?, ?)")) {
+                    "(invoice_number, amount, currency, source, status, message_id, invoice_id) " +
+                    "VALUES (?, ?, 'USD', 'MANUAL', 'MATCHED', ?, ?)")) {
                     stmt.setString(1, invoiceNumber);
                     stmt.setDouble(2, amount);
                     stmt.setString(3, "manual:" + invoiceId + ":" + java.util.UUID.randomUUID());
@@ -194,8 +201,8 @@ public class PaymentEventDao {
     /** Returns false (instead of throwing) when message_id already exists - that's the expected dedup path. */
     private boolean insert(Connection conn, PaymentEvent event, Integer invoiceId) throws SQLException {
         String sql = "INSERT INTO payment_events " +
-                     "(invoice_number, amount, source, status, message_id, raw_receipt, invoice_id) " +
-                     "VALUES (?, ?, ?, ?, ?, ?, ?)";
+                     "(invoice_number, amount, currency, source, status, message_id, raw_receipt, invoice_id) " +
+                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
         try (PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             stmt.setString(1, event.getInvoiceNumber());
             if (Double.isFinite(event.getAmount())) {
@@ -205,14 +212,15 @@ public class PaymentEventDao {
                 // NaN/Infinity as a REAL value.
                 stmt.setNull(2, java.sql.Types.REAL);
             }
-            stmt.setString(3, event.getSource());
-            stmt.setString(4, event.getStatus());
-            stmt.setString(5, event.getMessageId());
-            stmt.setString(6, limitedRawReceipt(event.getRawReceipt()));
+            stmt.setString(3, event.getCurrency());
+            stmt.setString(4, event.getSource());
+            stmt.setString(5, event.getStatus());
+            stmt.setString(6, event.getMessageId());
+            stmt.setString(7, limitedRawReceipt(event.getRawReceipt()));
             if (invoiceId == null) {
-                stmt.setNull(7, java.sql.Types.INTEGER);
+                stmt.setNull(8, java.sql.Types.INTEGER);
             } else {
-                stmt.setInt(7, invoiceId);
+                stmt.setInt(8, invoiceId);
             }
             stmt.executeUpdate();
             try (ResultSet keys = stmt.getGeneratedKeys()) {
@@ -255,6 +263,7 @@ public class PaymentEventDao {
                     PaymentEvent event = new PaymentEvent(
                         rs.getString("invoice_number"),
                         rs.getDouble("amount"),
+                        rs.getString("currency"),
                         rs.getString("source"),
                         rs.getString("status"),
                         rs.getString("message_id"),

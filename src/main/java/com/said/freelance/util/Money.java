@@ -44,6 +44,23 @@ public final class Money {
         return format.format(round(amount));
     }
 
+    /** Formats {@code 1234.5} as {@code $1,234.50} or {@code €1,234.50}. */
+    public static String format(double amount, String currency) {
+        if (currency == null || currency.isBlank()) currency = "USD";
+        String symbol = switch (currency.toUpperCase(Locale.ROOT)) {
+            case "USD" -> "$";
+            case "EUR" -> "€";
+            case "GBP" -> "£";
+            case "CAD" -> "CA$";
+            case "AUD" -> "A$";
+            default -> currency.toUpperCase(Locale.ROOT) + " ";
+        };
+        NumberFormat format = NumberFormat.getNumberInstance(DISPLAY_LOCALE);
+        format.setMinimumFractionDigits(2);
+        format.setMaximumFractionDigits(2);
+        return symbol + format.format(round(amount));
+    }
+
     /** Formats hours without losing sub-minute sessions: {@code 0.01 h} instead of {@code 00:00}. */
     public static String formatHours(double hours) {
         return String.format(DISPLAY_LOCALE, "%.2f h", hours);
@@ -117,4 +134,11 @@ public final class Money {
             return OptionalDouble.empty();
         }
     }
+
+    /**
+     * A parsed money value plus the currency it was written in. The currency
+     * always comes from the token next to the amount, never from the whole
+     * document, so a euro processing fee cannot relabel a dollar payment.
+     */
+    public record ParsedAmount(double amount, String currency) {}
 }

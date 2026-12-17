@@ -290,4 +290,86 @@ class PaymentReceiptParserTest {
 
         assertTrue(parsed.isEmpty());
     }
+
+    @Test
+    void aEuroAmountWithCommaDecimalsIsParsedAsEur() {
+        Optional<PaymentReceiptParser.ParsedPayment> parsed = PaymentReceiptParser.parse(
+            "Payment received for invoice INV-2026-116",
+            "Amount paid: 550,00 €");
+
+        assertTrue(parsed.isPresent());
+        assertEquals(550.00, parsed.get().amount(), 0.001);
+        assertEquals("EUR", parsed.get().currency());
+    }
+
+    @Test
+    void aEuroPrefixWithEuropeanGroupingIsParsed() {
+        Optional<PaymentReceiptParser.ParsedPayment> parsed = PaymentReceiptParser.parse(
+            "Payment received for invoice INV-2026-117",
+            "Amount paid: €1.234,56");
+
+        assertTrue(parsed.isPresent());
+        assertEquals(1234.56, parsed.get().amount(), 0.001);
+        assertEquals("EUR", parsed.get().currency());
+    }
+
+    @Test
+    void poundsAndOtherCurrencyCodesAreRecognized() {
+        Optional<PaymentReceiptParser.ParsedPayment> pounds = PaymentReceiptParser.parse(
+            "Payment received for invoice INV-2026-118",
+            "You received £99.50");
+        assertTrue(pounds.isPresent());
+        assertEquals(99.50, pounds.get().amount(), 0.001);
+        assertEquals("GBP", pounds.get().currency());
+
+        Optional<PaymentReceiptParser.ParsedPayment> canadian = PaymentReceiptParser.parse(
+            "Payment received for invoice INV-2026-119",
+            "Amount paid: CA$1,200.00");
+        assertTrue(canadian.isPresent());
+        assertEquals(1200.00, canadian.get().amount(), 0.001);
+        assertEquals("CAD", canadian.get().currency());
+
+        Optional<PaymentReceiptParser.ParsedPayment> australian = PaymentReceiptParser.parse(
+            "Payment received for invoice INV-2026-120",
+            "Amount paid: 300.00 AUD");
+        assertTrue(australian.isPresent());
+        assertEquals(300.00, australian.get().amount(), 0.001);
+        assertEquals("AUD", australian.get().currency());
+    }
+
+    @Test
+    void aFeeInAnotherCurrencyCannotRelabelThePayment() {
+        Optional<PaymentReceiptParser.ParsedPayment> parsed = PaymentReceiptParser.parse(
+            "Payment received for invoice INV-2026-121",
+            "Processing fee: €5.00\nAmount paid: $550.00");
+
+        assertTrue(parsed.isPresent());
+        assertEquals(550.00, parsed.get().amount(), 0.001);
+        assertEquals("USD", parsed.get().currency());
+    }
+
+    @Test
+    void aBareNumberWithoutACurrencyMarkerIsNotMoney() {
+        Optional<PaymentReceiptParser.ParsedPayment> parsed = PaymentReceiptParser.parse(
+            "Payment received for invoice INV-2026-122",
+            "Amount paid: 550.00");
+
+        assertTrue(parsed.isEmpty(),
+            "Without a currency marker a year, count, or hours could be mistaken for money");
+    }
+
+    @Test
+    void anInvoiceNumberBeforeTheAmountDoesNotStealTheCurrencySymbol() {
+        for (String subject : List.of(
+                "Payment received for INV-2026-001 $550.00",
+                "Payment received INV-2026-001 $550.00")) {
+            Optional<PaymentReceiptParser.ParsedPayment> parsed =
+                PaymentReceiptParser.parse(subject, "");
+
+            assertTrue(parsed.isPresent(), subject);
+            assertEquals("INV-2026-001", parsed.get().invoiceNumber());
+            assertEquals(550.00, parsed.get().amount(), 0.001);
+            assertEquals("USD", parsed.get().currency());
+        }
+    }
 }

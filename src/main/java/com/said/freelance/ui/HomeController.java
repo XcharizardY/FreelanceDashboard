@@ -18,6 +18,7 @@ import javafx.scene.control.cell.PropertyValueFactory;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Map;
 
 public class HomeController {
 
@@ -63,7 +64,8 @@ public class HomeController {
         double hourlyRate = FreelanceSettings.standardHourlyRate();
 
         try (Connection conn = DatabaseConnection.getConnection()) {
-            totalRevenue = revenueDao.currentMonthTotal();
+            Map<String, Double> totalsByCurrency = revenueDao.currentMonthTotalsByCurrency();
+            totalRevenue = totalsByCurrency.getOrDefault("USD", 0.0);
             platformRevenue = revenueDao.currentMonthPlatformTotal();
             try (var stmt = conn.createStatement();
                  ResultSet rs = stmt.executeQuery("SELECT COUNT(id) FROM projects WHERE status = 'Active'")) {
@@ -122,11 +124,12 @@ public class HomeController {
         if (revenueChart == null) return; // Prevent crash if FXML is unlinked
 
         XYChart.Series<String, Number> series = new XYChart.Series<>();
-        series.setName("Revenue");
+        series.setName("Revenue (USD)");
 
         try {
             for (RevenueDao.MonthTotal month : revenueDao.lastSixMonths()) {
-                series.getData().add(new XYChart.Data<>(month.month(), month.total()));
+                double usdTotal = month.totalsByCurrency().getOrDefault("USD", 0.0);
+                series.getData().add(new XYChart.Data<>(month.month(), usdTotal));
             }
         } catch (SQLException e) {
             System.err.println("SQL Exception in loadChartData(): " + e.getMessage());

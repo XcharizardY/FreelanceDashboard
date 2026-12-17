@@ -105,6 +105,7 @@ CREATE TABLE IF NOT EXISTS payment_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     invoice_number TEXT NOT NULL,
     amount REAL,
+    currency TEXT NOT NULL DEFAULT 'USD',
     source TEXT NOT NULL, -- 'IMAP', 'QA_SANDBOX', or 'MANUAL'
     status TEXT DEFAULT 'MATCHED', -- 'MATCHED', 'PARTIAL', 'UNMATCHED', 'REJECTED'
     message_id TEXT UNIQUE,

@@ -109,6 +109,7 @@ public class DatabaseConnection {
             // with the staged row so the review screen can reproduce the
             // parser's default-selection decision after a restart.
             addColumnIfMissing(conn, "ALTER TABLE platform_income ADD COLUMN review_note TEXT");
+            addColumnIfMissing(conn, "ALTER TABLE payment_events ADD COLUMN currency TEXT NOT NULL DEFAULT 'USD'");
 
             // These indexes depend on migrated columns, so they cannot live in
             // schema.sql (which runs before the ALTER TABLE statements above).

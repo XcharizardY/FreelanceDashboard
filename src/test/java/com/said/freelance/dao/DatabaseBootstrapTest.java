@@ -167,6 +167,25 @@ class DatabaseBootstrapTest {
     }
 
     @Test
+    void paymentEventCurrencyIsAddedToAnExistingTable() throws SQLException {
+        TestDatabase.useFreshDatabase(tempDir);
+        // Simulate a database created before receipt currency was stored.
+        TestDatabase.execute("ALTER TABLE payment_events DROP COLUMN currency");
+
+        DatabaseConnection.resetForTests();
+        DatabaseConnection.initialize();
+
+        assertEquals(1, TestDatabase.queryInt(
+            "SELECT COUNT(*) FROM pragma_table_info('payment_events') WHERE name = 'currency'"));
+
+        TestDatabase.execute(
+            "INSERT INTO payment_events (invoice_number, amount, source, status, message_id) " +
+            "VALUES ('INV-2099-030', 10, 'IMAP', 'MATCHED', 'legacy-currency')");
+        assertEquals("USD", TestDatabase.queryString(
+            "SELECT currency FROM payment_events WHERE message_id = 'legacy-currency'"));
+    }
+
+    @Test
     void invoiceSequenceStartsAfterTheHighestExistingNumber() throws SQLException {
         TestDatabase.useFreshDatabase(tempDir);
         int clientId = TestDatabase.insertClient("Acme");

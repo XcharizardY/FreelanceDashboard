@@ -142,7 +142,7 @@ class InvoiceDaoTest {
 
         InvoiceDao.CreatedInvoice invoice = invoiceDao.createInvoice(
             clientId, 500, "2026-01-03", "Sent", List.of(entryId));
-        paymentEventDao.recordEvent(invoice.invoiceNumber(), 40, "QA_SANDBOX", "partial-delete", null);
+        paymentEventDao.recordEvent(invoice.invoiceNumber(), 40, "USD", "QA_SANDBOX", "partial-delete", null);
 
         assertThrows(SQLException.class, () -> invoiceDao.deleteInvoice(invoice.id()));
 
